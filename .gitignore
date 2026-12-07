@@ -221,3 +221,27 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+# ==========================================
+# Zomato Order Intelligence - Project Rules
+# ==========================================
+
+# Runtime logs
+/logs/
+
+# Generated vector database
+/chroma_store/
+
+# macOS system files
+.DS_Store
+
+# VS Code local configuration
+.vscode/
+
+# Secrets and environment variables
+.env
+.env.*
+!.env.example
+
+# Local model download caches
+.cache/
+huggingface_cache/
