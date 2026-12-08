@@ -183,7 +183,7 @@ def impute_train_test(train, test):
 
     return train, test
 
-if __name__ == "__main__":
+def main():
     df = pd.read_csv(
         "data/orders.csv",
         keep_default_na=False,
@@ -261,3 +261,36 @@ if __name__ == "__main__":
     test_imputed.to_csv("data/test_imputed.csv", index=False)
 
     print("\nAll four split datasets saved successfully.")
+
+    return {
+        "audit": audit_df,
+        "raw_rows": len(df),
+        "cleaned_rows": len(cleaned_df),
+        "train_rows": len(train),
+        "test_rows": len(test),
+
+        "cleaned_cancellation_rate": cleaned_df["cancelled"].mean(),
+        "train_cancellation_rate": train["cancelled"].mean(),
+        "test_cancellation_rate": test["cancelled"].mean(),
+
+        "train_outliers": int(train["is_value_outlier"].sum()),
+        "test_outliers": int(test["is_value_outlier"].sum()),
+
+        "train_outlier_percentage": train["is_value_outlier"].mean() * 100,
+        "test_outlier_percentage": test["is_value_outlier"].mean() * 100,
+
+        "train_missing_before": int(train.isna().sum().sum()),
+        "test_missing_before": int(test.isna().sum().sum()),
+
+        "train_missing_after": int(train_imputed.isna().sum().sum()),
+        "test_missing_after": int(test_imputed.isna().sum().sum()),
+
+        "imputation_medians": train[MISSING_COLS[:3]].median(),
+        "imputation_weather_mode": train["weather"].mode().iloc[0],
+
+        "outlier_q1": train["order_value_inr"].quantile(0.25),
+        "outlier_q3": train["order_value_inr"].quantile(0.75)
+    }
+
+if __name__ == "__main__":
+    main()
