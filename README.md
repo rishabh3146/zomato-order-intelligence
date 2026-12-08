@@ -60,6 +60,32 @@ python data/generate_data.py
 | data/help_center.json | Synthetic support policy documents |
 | data/golden_set.json | Retrieval evaluation questions |
 
+
+### Data Dictionary — orders.csv
+
+| Column | Description | Intended data type |
+|---|---|---|
+| order_id | Unique identifier for each order | Integer |
+| customer_id | Customer identifier referencing customers.csv | Integer |
+| restaurant_id | Restaurant identifier referencing restaurants.csv | Integer |
+| order_ts | Date and time when the order was placed | Datetime |
+| city | City in which the order was placed | String |
+| items | Number of items in the order | Integer |
+| order_value_inr | Total order value in Indian rupees | Float |
+| distance_km | Distance between the restaurant and customer in kilometres | Float |
+| prep_time_min | Restaurant preparation time in minutes | Float |
+| rider_load | Number of orders already assigned to the rider | Integer |
+| weather | Weather condition: clear, rain or heavy_rain | Categorical |
+| payment_mode | Payment method used for the order | Categorical |
+| promo_used | Whether a promotion was used (0 = No, 1 = Yes) | Binary |
+| delivery_time_min | Delivery time in minutes; regression target for Part B | Float |
+| cancelled | Order cancellation status (0 = No, 1 = Yes); classification target for Part B | Binary |
+| refund_issued | Whether a refund was issued (0 = No, 1 = Yes); deliberately introduced leakage feature | Binary |
+
+The raw orders dataset intentionally contains duplicate rows, missing values,
+inconsistent city names, mixed timestamp formats, numeric values stored as
+text, impossible values and anomalous orders. These are addressed in Part A.
+
 ### Initial Generation Results
 
 | Metric | Observed value |
