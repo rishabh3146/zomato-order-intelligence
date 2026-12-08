@@ -1,5 +1,6 @@
 import pandas as pd
 import numpy as np
+from sklearn.model_selection import train_test_split
 
 MISSING_COLS = [
     "distance_km",
@@ -109,6 +110,79 @@ def validate_orders(df):
 
     print("All validation assertions passed.")
 
+def split_orders(df):
+    train, test = train_test_split(
+        df,
+        test_size=0.2,
+        random_state=42,
+        stratify=df["cancelled"]
+    )
+
+    return train, test
+
+def flag_outliers(train, test):
+    train = train.copy()
+    test = test.copy()
+
+    q1 = train["order_value_inr"].quantile(0.25)
+    q3 = train["order_value_inr"].quantile(0.75)
+
+    iqr = q3 - q1
+
+    lower = q1 - 1.5 * iqr
+    upper = q3 + 1.5 * iqr
+
+    train["is_value_outlier"] = (
+        (train["order_value_inr"] < lower)
+        | (train["order_value_inr"] > upper)
+    ).astype(int)
+
+    test["is_value_outlier"] = (
+        (test["order_value_inr"] < lower)
+        | (test["order_value_inr"] > upper)
+    ).astype(int)
+
+    print("\nIQR outlier detection:")
+    print("Q1:", q1)
+    print("Q3:", q3)
+    print("IQR:", iqr)
+    print("Lower fence:", lower)
+    print("Upper fence:", upper)
+
+    return train, test
+
+def impute_train_test(train, test):
+    train = train.copy()
+    test = test.copy()
+
+    numeric_cols = [
+        "distance_km",
+        "prep_time_min",
+        "rider_load"
+    ]
+
+    medians = train[numeric_cols].median()
+
+    weather_mode = train["weather"].mode().iloc[0]
+
+    train[numeric_cols] = train[numeric_cols].fillna(medians)
+    test[numeric_cols] = test[numeric_cols].fillna(medians)
+
+    train["weather"] = train["weather"].fillna(weather_mode)
+    test["weather"] = test["weather"].fillna(weather_mode)
+
+    assert train.isna().sum().sum() == 0, \
+        "Missing values remain in imputed training data"
+
+    assert test.isna().sum().sum() == 0, \
+        "Missing values remain in imputed testing data"
+
+    print("\nTraining-derived imputation values:")
+    print(medians)
+    print("Weather mode:", weather_mode)
+
+    return train, test
+
 if __name__ == "__main__":
     df = pd.read_csv(
         "data/orders.csv",
@@ -126,3 +200,64 @@ if __name__ == "__main__":
     print("\nCleaned orders:", len(cleaned_df))
 
     validate_orders(cleaned_df)
+
+    train, test = split_orders(cleaned_df)
+
+    print("\nDataset split:")
+    print("Training rows:", len(train))
+    print("Testing rows:", len(test))
+
+    print("\nCancellation rates:")
+    print("Cleaned dataset:", cleaned_df["cancelled"].mean())
+    print("Training dataset:", train["cancelled"].mean())
+    print("Testing dataset:", test["cancelled"].mean())
+
+    assert len(train) + len(test) == len(cleaned_df), \
+        "Rows lost during splitting"
+
+    assert set(train["order_id"]).isdisjoint(set(test["order_id"])), \
+        "Overlapping order IDs found"
+
+    print("\nSplit validation passed.")
+
+    train, test = flag_outliers(train, test)
+
+    print("\nOutlier counts:")
+    print("Training outliers:", train["is_value_outlier"].sum())
+    print("Testing outliers:", test["is_value_outlier"].sum())
+
+    print("\nOutlier percentages:")
+    print("Training:", train["is_value_outlier"].mean() * 100)
+    print("Testing:", test["is_value_outlier"].mean() * 100)
+
+    assert len(train) == 9568, "Training rows changed"
+    assert len(test) == 2392, "Testing rows changed"
+
+    print("\nOutlier flagging validation passed.")
+
+    print("\nMissing cells before imputation:")
+    print("Training:", train.isna().sum().sum())
+    print("Testing:", test.isna().sum().sum())
+
+    train_imputed, test_imputed = impute_train_test(train, test)
+
+    print("\nMissing cells after imputation:")
+    print("Training:", train_imputed.isna().sum().sum())
+    print("Testing:", test_imputed.isna().sum().sum())
+
+    print("\nOriginal split missing cells retained:")
+    print("Training:", train.isna().sum().sum())
+    print("Testing:", test.isna().sum().sum())
+
+    assert len(train_imputed) == len(train)
+    assert len(test_imputed) == len(test)
+
+    print("\nImputation validation passed.")
+
+    train.to_csv("data/train.csv", index=False)
+    test.to_csv("data/test.csv", index=False)
+
+    train_imputed.to_csv("data/train_imputed.csv", index=False)
+    test_imputed.to_csv("data/test_imputed.csv", index=False)
+
+    print("\nAll four split datasets saved successfully.")
