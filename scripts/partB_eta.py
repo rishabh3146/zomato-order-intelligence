@@ -4,9 +4,21 @@ import numpy as np
 from sklearn.metrics import root_mean_squared_error
 
 from sklearn.linear_model import LinearRegression
-
+from src.eta_data import get_eta_validation_split
+from src.eta_tree_models import (
+    evaluate_random_forest,
+    analyse_rf_importance,
+    evaluate_xgboost
+)
 from src.preprocessing import build_model_pipeline
-
+from src.eta_models import (
+    evaluate_linear_regression,
+    analyse_linear_coefficients,
+    inspect_numeric_scaling,
+    evaluate_knn_regression,
+    evaluate_regularised_models,
+    analyse_lasso_sparsity
+)
 
 def evaluate_baseline(y_train, y_test):
 
@@ -90,9 +102,116 @@ def main():
         .to_dict()
     )
 
+    eta_fit, eta_val = get_eta_validation_split(
+        train
+    )
+
+    X_eta_fit = eta_fit.drop(
+        columns=["delivery_time_min"]
+    )
+
+    y_eta_fit = eta_fit["delivery_time_min"]
+
+    X_eta_val = eta_val.drop(
+        columns=["delivery_time_min"]
+    )
+
+    y_eta_val = eta_val["delivery_time_min"]
+
+    assert len(eta_fit) + len(eta_val) == len(train)
+
+    assert set(eta_fit["order_id"]).isdisjoint(
+        set(eta_val["order_id"])
+    )
+
+    print("\nFixed ETA validation split:")
+    print("Fitting rows:", len(eta_fit))
+    print("Validation rows:", len(eta_val))
+    print("ETA validation split verified.")
+
     evaluate_baseline(y_train, y_test)
 
     verify_preprocessing(X_train, freq_counts)
+
+    linear_pipeline, linear_rmse, linear_std = (
+        evaluate_linear_regression(
+            X_train,
+            y_train,
+            freq_counts
+        )
+    )
+
+    coefficient_table, top_three = (
+        analyse_linear_coefficients(linear_pipeline)
+    )
+
+    scaling_table = inspect_numeric_scaling(
+        linear_pipeline
+    )
+
+    knn_search, knn_results = (
+        evaluate_knn_regression(
+            X_train,
+            y_train,
+            freq_counts
+        )
+    )
+
+    regularised_searches, regularised_results = (
+        evaluate_regularised_models(
+            X_train,
+            y_train,
+            freq_counts
+        )
+    )
+
+    zero_features = analyse_lasso_sparsity(
+        regularised_searches["Lasso"]
+    )
+
+    rf_pipeline, rf_val_rmse, rf_val_r2, rf_oob_r2 = (
+        evaluate_random_forest(
+            X_eta_fit,
+            y_eta_fit,
+            X_eta_val,
+            y_eta_val,
+            freq_counts
+        )
+    )
+
+    impurity_table, permutation_table = (
+        analyse_rf_importance(
+            rf_pipeline,
+            X_eta_val,
+            y_eta_val
+        )
+    )
+
+    (
+        xgb_pipeline,
+        xgb_val_rmse,
+        xgb_val_r2,
+        xgb_best_iteration,
+        xgb_history
+    ) = evaluate_xgboost(
+        X_eta_fit,
+        y_eta_fit,
+        X_eta_val,
+        y_eta_val,
+        freq_counts
+    )
+
+    print("\nTree ensemble comparison:")
+
+    print(
+        f"Random Forest: RMSE={rf_val_rmse:.6f}, "
+        f"R2={rf_val_r2:.6f}"
+    )
+
+    print(
+        f"XGBoost: RMSE={xgb_val_rmse:.6f}, "
+        f"R2={xgb_val_r2:.6f}"
+    )
 
 
 if __name__ == "__main__":

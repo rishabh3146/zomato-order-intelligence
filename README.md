@@ -173,3 +173,127 @@ machine learning pipelines.
 ### Part A Report
 
 [View the complete statistical audit report](reports/partA_data_audit.md)
+
+### macOS Apple Silicon — XGBoost Native Dependency
+
+XGBoost requires the OpenMP runtime on macOS.
+
+For the Conda-based environment used in this project, install the runtime using:
+
+```bash
+conda install -n zomato -c conda-forge llvm-openmp=23.1.7 --freeze-installed
+```
+
+Activate the project environment and install the Python dependencies:
+
+```bash
+conda activate zomato
+python -m pip install -r requirements.txt
+```
+
+Verify that XGBoost can load its native library:
+
+```bash
+python -c "import xgboost; print(xgboost.__version__)"
+```
+
+Check Python dependency consistency:
+
+```bash
+python -m pip check
+```
+
+The project has been verified on Apple Silicon (ARM64) using Python 3.11.18, XGBoost 3.2.0 and LLVM OpenMP 23.1.7.
+
+The OpenMP runtime is a native system dependency and is therefore not included in the Python requirements file. Homebrew is not required when using the documented Conda installation method.
+
+## Part B — Stage 1: ETA Regression
+
+**Status: Completed**
+
+Seven regression model families are evaluated for delivery-time prediction:
+
+- Linear Regression
+- K-Nearest Neighbours
+- Ridge Regression
+- Lasso Regression
+- ElasticNet Regression
+- Random Forest
+- XGBoost
+
+### Final Results
+
+| Metric | Result |
+|---|---:|
+| Selected model | Lasso |
+| Selected alpha | 0.03162277660168379 |
+| Training observations | 9,568 |
+| Test observations | 2,392 |
+| Baseline RMSE | 14.749624 minutes |
+| Final test RMSE | 4.914666 minutes |
+| Final test MAE | 3.522529 minutes |
+| Final test R² | 0.888965 |
+| Baseline RMSE improvement | 66.6794% |
+| Serialised model size | 3,388 bytes |
+
+The required minimum RMSE improvement of 30% is achieved.
+
+### Stage 1 Deliverables
+
+| Deliverable | Repository path |
+|---|---|
+| Detailed statistical and modelling report | `reports/partB_eta_model.md` |
+| Experiment log | `experiments/experiment_log.csv` |
+| Fitted ETA pipeline | `models/eta_pipeline.joblib` |
+| Model integrity fingerprint | `models/eta_pipeline.sha256` |
+
+The experiment log contains 39 records, including exactly one FINAL record.
+
+### Reproduce Stage 1
+
+Execute the following commands from the repository root after completing environment setup:
+
+```bash
+python -m scripts.partB_eta
+python -m scripts.partB_eta_tuning
+python -m scripts.partB_eta_selection
+python -m scripts.partB_eta_final
+python -m scripts.partB_eta_residuals
+python -m scripts.partB_eta_artifact
+```
+
+The complete sequence regenerates the experiment log and final model artefact. Running the tuning script overwrites the existing experiment log, so execute the complete sequence only when intentionally reproducing the experiments.
+
+For inference using the existing saved model without retraining:
+
+```python
+import pandas as pd
+
+from src.eta_artifact import load_eta_pipeline
+
+pipeline = load_eta_pipeline()
+
+orders = pd.read_csv("data/test.csv").head(5)
+
+features = orders.drop(columns=["delivery_time_min"])
+
+predictions = pipeline.predict(features)
+
+print(predictions)
+```
+
+The pipeline requires the project source modules, compatible Python dependencies and `data/restaurants.csv`.
+
+### Known Model Limitations
+
+Prediction uncertainty increases with delivery distance.
+
+Orders with missing delivery distance exhibit substantially higher prediction errors, with a segment RMSE of 13.793329 minutes.
+
+Results are obtained from the project's synthetic dataset and do not establish equivalent predictive performance on real-world delivery orders.
+
+### Model Loading Security
+
+Only load trusted Joblib artefacts. Pickle-based deserialisation may execute arbitrary code.
+
+SHA-256 verification checks file integrity but does not independently establish artefact authenticity or safety.
