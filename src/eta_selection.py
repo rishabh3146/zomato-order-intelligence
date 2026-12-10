@@ -45,7 +45,7 @@ def evaluate_fixed_models(
             "KNN_001",
             "KNN",
             KNeighborsRegressor(
-                n_neighbors=15,
+                n_neighbors=17,
                 n_jobs=1
             )
         ),
@@ -71,7 +71,7 @@ def evaluate_fixed_models(
 
         pipeline = build_model_pipeline(
             model=model,
-            freq_counts=freq_counts,
+            freq_counts=None,
             linear_family=True
         )
 

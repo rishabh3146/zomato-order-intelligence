@@ -8,6 +8,9 @@ from sklearn.preprocessing import (
 )
 
 from src.features import build_features
+from src.frequency_transformer import (
+    RestaurantFrequencyTransformer
+)
 
 NUMERIC_FEATURES = [
     "items",
@@ -87,21 +90,31 @@ def build_preprocessor(linear_family=True):
 
 def build_model_pipeline(
     model,
-    freq_counts,
+    freq_counts=None,
     linear_family=True
 ):
+
+    if freq_counts is None:
+
+        feature_transformer = (
+            RestaurantFrequencyTransformer()
+        )
+
+    else:
+
+        feature_transformer = FunctionTransformer(
+            build_features,
+            kw_args={
+                "freq_counts": freq_counts
+            },
+            validate=False
+        )
 
     return Pipeline(
         steps=[
             (
                 "features",
-                FunctionTransformer(
-                    build_features,
-                    kw_args={
-                        "freq_counts": freq_counts
-                    },
-                    validate=False
-                )
+                feature_transformer
             ),
             (
                 "preprocessor",

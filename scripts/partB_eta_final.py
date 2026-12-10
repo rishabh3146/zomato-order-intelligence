@@ -62,9 +62,13 @@ def main():
 
     selected_record = leaderboard.iloc[0]
 
-    assert selected_record["run_id"] == "LASSO_006"
+    assert selected_record["model"] == "Lasso", (
+        "Selected model requires a different "
+        "final pipeline implementation."
+    )
 
-    assert selected_record["model"] == "Lasso"
+    print("\nSelected winning run:")
+    print(selected_record["run_id"])
 
     freq_counts = (
         train["restaurant_id"]

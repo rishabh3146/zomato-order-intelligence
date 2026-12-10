@@ -26,7 +26,7 @@ The cleaned training and testing datasets generated in Part A are reused without
 | Training | 9,568 | 17 |
 | Testing | 2,392 | 17 |
 
-The original split was generated using an 80/20 train-test split, stratified by cancellation status, with `random_state=42`.
+The original split was generated using an 80/20 train-test split, with `random_state=42` (see Part A for the stratification implementation).
 
 There are no overlapping order IDs or missing target values in either dataset.
 
@@ -104,11 +104,11 @@ The following additional features are engineered:
 | `is_peak_hour` | Binary indicator for hours 19–21 inclusive |
 | `hour_sin` | sin(2π × hour / 24) |
 | `hour_cos` | cos(2π × hour / 24) |
-| `restaurant_frequency` | Restaurant occurrence count in the training dataset |
+| `restaurant_frequency` | Restaurant occurrence count in the relevant fitting data |
 | `distance_rider_interaction` | `distance_km × rider_load` |
 | `distance_band` | Discretisation of delivery distance |
 
-Restaurant frequencies are calculated once using `data/train.csv`. The same mapping is reused for subsequent transformations. Restaurant IDs absent from the mapping receive a frequency of zero.
+Restaurant frequencies are learned separately from each cross-validation training fold, or from the ETA fitting subset for fixed-validation experiments. The learned mapping is reused unchanged for the corresponding validation transformation. For final training, counts are calculated from all of `data/train.csv`. Restaurant IDs absent from the mapping receive a frequency of zero.
 
 No target information is used to calculate the frequency mapping.
 
@@ -155,7 +155,7 @@ Reusable preprocessing is implemented in `src/preprocessing.py`.
 
 The model pipeline consists of three sequential stages:
 
-1. Feature engineering using `FunctionTransformer`.
+1. Feature engineering using `RestaurantFrequencyTransformer` (a subclass of `FunctionTransformer`) during development, or the exact `FunctionTransformer(build_features, kw_args={"freq_counts": freq_counts}, validate=False)` configuration for final training and serialisation.
 2. Numerical and categorical preprocessing using `ColumnTransformer`.
 3. The machine learning estimator.
 
@@ -175,7 +175,7 @@ Categorical preprocessing:
 
 All learned imputation, scaling and categorical encoding parameters are fitted within the relevant training data or cross-validation fold.
 
-The target-independent restaurant frequency mapping is the explicit training-wide exception permitted by the assignment.
+The assignment permits a target-independent training-wide frequency mapping. This implementation voluntarily adopts stricter fold isolation: `src/frequency_transformer.py` learns counts in `fit()` and passes them to the original `build_features` function. The shared pipeline builder uses this mode when `freq_counts=None`; supplying an explicit dictionary retains the original final-model architecture.
 
 ### 2.5 Feature Engineering Verification
 
@@ -265,7 +265,7 @@ The cross-validation configuration is:
 - The same fold configuration is used for both Linear Regression and KNN.
 - The held-out test dataset is not used for model comparison or hyperparameter selection.
 
-The training-wide, target-independent restaurant frequency dictionary is reused as permitted by the assignment.
+Each fold learns its own target-independent frequency dictionary. Integration tests using actual `cross_validate` estimators verified fitting totals of 7,654 or 7,655 observations, matching the respective training folds, and identical predictions from both pipeline modes when fitted on the full training dataset.
 
 ### 3.2 Linear Regression
 
@@ -275,13 +275,13 @@ Five-fold cross-validation results:
 
 | Fold | RMSE (minutes) |
 |---|---:|
-| 1 | 4.7892 |
+| 1 | 4.7893 |
 | 2 | 5.0510 |
-| 3 | 4.7109 |
-| 4 | 4.6146 |
-| 5 | 4.8117 |
+| 3 | 4.7108 |
+| 4 | 4.6144 |
+| 5 | 4.8120 |
 | Mean | 4.7955 |
-| Standard deviation | 0.1452 |
+| Standard deviation | 0.1453 |
 
 The relatively low variation across validation folds indicates consistent performance under the selected cross-validation configuration.
 
@@ -346,36 +346,36 @@ Complete hyperparameter search results:
 
 | k | Mean CV RMSE | CV standard deviation | Rank |
 |---:|---:|---:|---:|
-| 3 | 8.3104 | 0.1853 | 15 |
-| 5 | 7.8813 | 0.2562 | 14 |
-| 7 | 7.7348 | 0.2667 | 13 |
-| 9 | 7.6939 | 0.2523 | 12 |
-| 11 | 7.6331 | 0.2615 | 7 |
-| 13 | 7.6111 | 0.2477 | 2 |
-| 15 | 7.6047 | 0.2651 | 1 |
-| 17 | 7.6201 | 0.2666 | 3 |
-| 19 | 7.6235 | 0.2691 | 4 |
-| 21 | 7.6278 | 0.2721 | 5 |
-| 23 | 7.6301 | 0.2667 | 6 |
-| 25 | 7.6391 | 0.2538 | 8 |
-| 27 | 7.6545 | 0.2537 | 9 |
-| 29 | 7.6702 | 0.2524 | 10 |
-| 31 | 7.6750 | 0.2607 | 11 |
+| 3 | 8.3228 | 0.2196 | 15 |
+| 5 | 7.8966 | 0.2302 | 14 |
+| 7 | 7.7520 | 0.2490 | 13 |
+| 9 | 7.6626 | 0.2608 | 11 |
+| 11 | 7.6219 | 0.2756 | 7 |
+| 13 | 7.6110 | 0.2639 | 6 |
+| 15 | 7.5998 | 0.2619 | 3 |
+| 17 | 7.5947 | 0.2548 | 1 |
+| 19 | 7.5956 | 0.2676 | 2 |
+| 21 | 7.6092 | 0.2730 | 5 |
+| 23 | 7.6088 | 0.2750 | 4 |
+| 25 | 7.6232 | 0.2722 | 8 |
+| 27 | 7.6393 | 0.2692 | 9 |
+| 29 | 7.6524 | 0.2733 | 10 |
+| 31 | 7.6691 | 0.2724 | 12 |
 
-The optimal number of neighbours is 15, achieving a mean cross-validated RMSE of 7.6047 minutes.
+The optimal number of neighbours is 17, achieving a mean cross-validated RMSE of 7.5947 minutes.
 
-Validation error decreases as k increases from 3 to 15 and increases slightly thereafter. This pattern is consistent with the expected bias-variance trade-off.
+Validation error generally decreases as k increases from 3 to 17 and generally increases thereafter. This pattern is consistent with the expected bias-variance trade-off.
 
-The difference between k = 13 and k = 15 is small. Therefore, k = 15 is reported as the best observed configuration without claiming that it is substantially superior to neighbouring configurations.
+The difference between k = 17 and k = 19 is small. Therefore, k = 17 is reported as the best observed configuration without claiming that it is substantially superior to neighbouring configurations.
 
 ### 3.6 Model Comparison
 
 | Model | Mean CV RMSE | CV standard deviation |
 |---|---:|---:|
-| Linear Regression | 4.7955 | 0.1452 |
-| KNN Regression (k = 15) | 7.6047 | 0.2651 |
+| Linear Regression | 4.7955 | 0.1453 |
+| KNN Regression (k = 17) | 7.5947 | 0.2548 |
 
-Linear Regression achieves approximately 36.94% lower cross-validated RMSE than the best KNN configuration.
+Linear Regression achieves approximately 36.86% lower cross-validated RMSE than the best KNN configuration.
 
 The superior performance of Linear Regression is consistent with the predominantly linear and additive relationships used to generate synthetic delivery times.
 
@@ -438,9 +438,9 @@ The held-out test dataset is not used for hyperparameter selection.
 
 | Model | Selected alpha | Selected L1 ratio | Mean CV RMSE | CV standard deviation |
 |---|---:|---:|---:|---:|
-| Ridge | 1.0 | Not applicable | 4.795476 | 0.145216 |
-| Lasso | 0.01 | Not applicable | 4.792358 | 0.145806 |
-| ElasticNet | 0.01 | 0.9 | 4.793415 | 0.145284 |
+| Ridge | 1.0 | Not applicable | 4.795467 | 0.145292 |
+| Lasso | 0.01 | Not applicable | 4.792354 | 0.145836 |
+| ElasticNet | 0.01 | 0.9 | 4.793416 | 0.145316 |
 
 Lasso achieves the lowest observed mean cross-validation RMSE among the three regularised regression models.
 
@@ -509,13 +509,13 @@ ElasticNet combines L1 and L2 regularisation, balancing sparsity and coefficient
 
 | Model | Mean CV RMSE |
 |---|---:|
-| Lasso | 4.792358 |
-| ElasticNet | 4.793415 |
-| Ridge | 4.795476 |
+| Lasso | 4.792354 |
+| ElasticNet | 4.793416 |
+| Ridge | 4.795467 |
 | Linear Regression | 4.7955 |
-| KNN (k = 15) | 7.6047 |
+| KNN (k = 17) | 7.5947 |
 
-Lasso achieves approximately 0.066% lower mean cross-validation RMSE than the reported unregularised Linear Regression result.
+Lasso achieves approximately 0.065% lower mean cross-validation RMSE than the reported unregularised Linear Regression result.
 
 The difference is practically negligible, and statistical significance has not been established.
 
@@ -582,7 +582,7 @@ The resulting transformed feature space contains 36 predictors.
 
 Learned preprocessing parameters are fitted exclusively on the ETA fitting subset and subsequently applied to the validation subset.
 
-The assignment-permitted, target-independent restaurant frequency mapping is calculated from the original training dataset.
+The restaurant frequency mapping is fitted exclusively on the 7,654 ETA fitting observations. Both tree-model implementations assert equality between the learned dictionary and counts from this subset before evaluating the fixed validation data.
 
 ### 5.3 Random Forest Regression
 
@@ -607,18 +607,18 @@ Tree complexity is constrained through maximum depth and minimum leaf size.
 
 | Metric | Result |
 |---|---:|
-| Out-of-bag R² | 0.872121 |
-| Validation R² | 0.869990 |
-| Validation RMSE (minutes) | 5.159007 |
-| Absolute OOB-validation R² difference | 0.002131 |
+| Out-of-bag R² | 0.872301 |
+| Validation R² | 0.870535 |
+| Validation RMSE (minutes) | 5.148187 |
+| Absolute OOB-validation R² difference | 0.001766 |
 
-The OOB and validation R² scores differ by approximately 0.2131 percentage points.
+The OOB and validation R² scores differ by approximately 0.1766 percentage points.
 
 Their close agreement suggests that the forest's internal OOB estimate is consistent with performance on the separate validation subset.
 
 However, agreement alone does not establish the absence of overfitting.
 
-Additionally, preprocessing is fitted on the complete ETA fitting subset before the forest performs bootstrap sampling. Consequently, the OOB score is not a fully independent evaluation of the entire preprocessing pipeline.
+Additionally, preprocessing is fitted on the complete ETA fitting subset before the forest performs bootstrap sampling. Consequently, the OOB score is not a fully independent evaluation of the entire preprocessing pipeline: frequency counts, imputation and categorical encoding are fitted before individual tree bootstrap samples are drawn.
 
 The separate validation subset provides an additional generalisation check.
 
@@ -632,13 +632,13 @@ The five highest-ranked transformed predictors are:
 
 | Rank | Feature | Importance |
 |---:|---|---:|
-| 1 | `numeric__distance_km` | 0.533100 |
-| 2 | `numeric__prep_time_min` | 0.134927 |
-| 3 | `categorical__distance_band_long` | 0.077933 |
-| 4 | `numeric__distance_rider_interaction` | 0.054268 |
-| 5 | `categorical__weather_clear` | 0.050881 |
+| 1 | `numeric__distance_km` | 0.532992 |
+| 2 | `numeric__prep_time_min` | 0.134235 |
+| 3 | `categorical__distance_band_long` | 0.078100 |
+| 4 | `numeric__distance_rider_interaction` | 0.054219 |
+| 5 | `categorical__weather_clear` | 0.050825 |
 
-Together, these five predictors account for approximately 85.11% of the forest's normalised impurity importance.
+Together, these five predictors account for approximately 85.04% of the forest's normalised impurity importance.
 
 Delivery distance is the dominant predictor under this importance measure.
 
@@ -660,13 +660,13 @@ Positive permutation importance represents an increase in validation RMSE after 
 
 | Rank | Feature | Mean RMSE increase | Standard deviation |
 |---:|---|---:|---:|
-| 1 | `numeric__distance_km` | 7.516715 | 0.104179 |
-| 2 | `numeric__prep_time_min` | 3.000948 | 0.094592 |
-| 3 | `categorical__weather_clear` | 1.879288 | 0.050062 |
-| 4 | `numeric__distance_rider_interaction` | 1.185380 | 0.056397 |
-| 5 | `numeric__is_peak_hour` | 0.598345 | 0.037684 |
+| 1 | `numeric__distance_km` | 7.536574 | 0.103776 |
+| 2 | `numeric__prep_time_min` | 2.970158 | 0.098255 |
+| 3 | `categorical__weather_clear` | 1.872843 | 0.050890 |
+| 4 | `numeric__distance_rider_interaction` | 1.162891 | 0.055543 |
+| 5 | `numeric__is_peak_hour` | 0.604135 | 0.036347 |
 
-Shuffling the continuous delivery-distance predictor increases mean validation RMSE from 5.159007 to approximately 12.675722 minutes.
+Shuffling the continuous delivery-distance predictor increases mean validation RMSE from 5.148187 to approximately 12.684761 minutes.
 
 This indicates substantial model reliance on the distance feature.
 
@@ -742,9 +742,9 @@ Verification assertions confirm that predictions generated through the reconstru
 | Best iteration (zero-based) | 238 |
 | Optimal boosting rounds | 239 |
 | Total trained rounds | 269 |
-| Best recorded validation RMSE | 4.892260 |
-| Independently calculated validation RMSE | 4.892260 |
-| Validation R² | 0.883087 |
+| Best recorded validation RMSE | 4.891154 |
+| Independently calculated validation RMSE | 4.891154 |
+| Validation R² | 0.883140 |
 | Early stopping triggered | Yes |
 
 The model achieves its lowest validation RMSE at iteration 238.
@@ -758,12 +758,12 @@ Selected observations from the learning history:
 | Iteration | Training RMSE | Validation RMSE |
 |---:|---:|---:|
 | 0 | 14.11163 | 13.83065 |
-| 50 | 5.50462 | 5.61872 |
-| 100 | 4.71384 | 4.99684 |
-| 150 | 4.54807 | 4.92003 |
-| 200 | 4.45453 | 4.90627 |
-| 250 | 4.35634 | 4.89549 |
-| 268 | 4.32462 | 4.89939 |
+| 50 | 5.50378 | 5.61410 |
+| 100 | 4.71756 | 4.99675 |
+| 150 | 4.55014 | 4.92342 |
+| 200 | 4.44780 | 4.90381 |
+| 250 | 4.35506 | 4.89242 |
+| 268 | 4.32172 | 4.89365 |
 
 Training RMSE continues to decrease after the optimal validation iteration, while validation performance deteriorates slightly. This demonstrates the usefulness of validation-based early stopping in limiting further overfitting.
 
@@ -775,10 +775,10 @@ Both tree ensembles are evaluated using identical fitting and validation observa
 
 | Model | Validation RMSE | Validation R² |
 |---|---:|---:|
-| Random Forest | 5.159007 | 0.869990 |
-| XGBoost | 4.892260 | 0.883087 |
+| Random Forest | 5.148187 | 0.870535 |
+| XGBoost | 4.891154 | 0.883140 |
 
-XGBoost achieves approximately 5.17% lower validation RMSE than the initial Random Forest configuration.
+XGBoost achieves approximately 4.99% lower validation RMSE than the initial Random Forest configuration.
 
 It is therefore the better-performing tree ensemble among the evaluated configurations.
 
@@ -817,7 +817,7 @@ Two hyperparameter optimisation strategies are implemented:
 | Lasso | GridSearchCV | 13 |
 | Random Forest | RandomizedSearchCV | 20 |
 
-Both searches use five-fold shuffled cross-validation with random seed 42, operating exclusively within the 7,654-observation ETA fitting subset.
+Both searches use five-fold shuffled cross-validation with random seed 42, operating exclusively within the 7,654-observation ETA fitting subset. Frequency encoding and all other learned preprocessing are refitted within each training fold.
 
 The primary search metric is mean cross-validated RMSE.
 
@@ -833,8 +833,8 @@ The winning configuration is:
 |---|---:|
 | Experiment identifier | LASSO_006 |
 | Alpha | 0.03162277660168379 |
-| Mean CV RMSE | 4.803394 |
-| CV standard deviation | 0.130322 |
+| Mean CV RMSE | 4.803348 |
+| CV standard deviation | 0.129982 |
 | Fixed validation RMSE | 4.780293 |
 
 The selected penalty strength differs from the earlier regularisation experiment because the current search operates within the smaller ETA fitting subset.
@@ -864,11 +864,11 @@ The best cross-validation configuration is RF_010:
 | Minimum samples per leaf | 2 |
 | Minimum samples per split | 5 |
 | Maximum features | 0.8 |
-| Mean CV RMSE | 5.267889 |
-| CV standard deviation | 0.099888 |
-| Fixed validation RMSE | 5.143241 |
+| Mean CV RMSE | 5.277883 |
+| CV standard deviation | 0.091377 |
+| Fixed validation RMSE | 5.137956 |
 
-Although RF_014 achieves a slightly lower fixed validation RMSE of 5.132805, RF_010 is retained as the Random Forest family representative because it achieves the lowest mean cross-validation RMSE.
+RF_010 achieves the lowest mean cross-validation RMSE and is retained as the Random Forest family representative. Its fixed validation RMSE is also the lowest among the 20 evaluated Random Forest configurations.
 
 ### 6.4 Experiment Tracking
 
@@ -915,17 +915,17 @@ The family representatives are then compared using fixed validation RMSE.
 
 | Run ID | Model | Mean CV RMSE | CV standard deviation | Validation RMSE |
 |---|---|---:|---:|---:|
-| LASSO_006 | Lasso | 4.803394 | 0.130322 | 4.780293 |
-| ELASTICNET_001 | ElasticNet | 4.805230 | 0.131157 | 4.784717 |
-| RIDGE_001 | Ridge | 4.809867 | 0.132310 | 4.789102 |
-| LINEAR_001 | Linear Regression | 4.809911 | 0.132169 | 4.789196 |
-| XGB_001 | XGBoost | Not available | Not available | 4.892260 |
-| RF_010 | Random Forest | 5.267889 | 0.099888 | 5.143241 |
-| KNN_001 | KNN | 7.717430 | 0.115695 | 7.475761 |
+| LASSO_006 | Lasso | 4.803348 | 0.129982 | 4.780293 |
+| ELASTICNET_001 | ElasticNet | 4.805080 | 0.130384 | 4.784735 |
+| RIDGE_001 | Ridge | 4.809554 | 0.131436 | 4.789198 |
+| LINEAR_001 | Linear Regression | 4.809598 | 0.131296 | 4.789293 |
+| XGB_001 | XGBoost | Not available | Not available | 4.891154 |
+| RF_010 | Random Forest | 5.277883 | 0.091377 | 5.137956 |
+| KNN_001 | KNN | 7.709067 | 0.126283 | 7.469490 |
 
 XGBoost is evaluated using validation-based early stopping. Its CV fields are intentionally empty because this configuration was not evaluated through ordinary cross-validation.
 
-The earlier fixed-model hyperparameters were established using the original training dataset. Therefore, the fixed validation subset is a development evaluation dataset rather than an entirely independent dataset throughout the complete development process.
+The earlier fixed-model hyperparameters were established using the original training dataset (including the corrected KNN choice of 17 neighbours). Therefore, the fixed validation subset is a development evaluation dataset rather than an entirely independent dataset throughout the complete development process.
 
 The held-out test dataset is not used to select the final model or its hyperparameters.
 
@@ -970,7 +970,7 @@ The final test MAE indicates an average absolute ETA prediction error of approxi
 
 The test R² indicates that the model reduces squared prediction error by approximately 88.90% relative to the test-set mean predictor.
 
-These results establish strong predictive performance on the supplied synthetic dataset. They do not establish equivalent performance on real-world delivery operations.
+The corrected model was selected using development metrics only. The designated test set had already been evaluated before the frequency correction, so the repeated evaluation is a reproducibility check, not an assessment on a fresh independent holdout. These results establish strong predictive performance on the supplied synthetic dataset. They do not establish equivalent performance on real-world delivery operations.
 
 ### 6.8 Final Experiment Record
 
@@ -1228,7 +1228,7 @@ np.allclose(
 
 The maximum observed absolute prediction difference is 0.0 minutes.
 
-All five predictions match exactly.
+All five predictions match exactly. Following the frequency encoding correction, the original saved artefact was independently hash-verified and compared with the reproduced final model on all 2,392 test observations. The maximum absolute prediction difference was 0.000000000000 minutes. Both pipelines used the exact `FunctionTransformer` type, original `build_features` function, identical full-training frequency dictionaries and identical model parameters. The original 3,388-byte artefact and its SHA-256 file were retained without regeneration.
 
 ### 8.5 Independent Process Verification
 
@@ -1316,3 +1316,22 @@ These limitations are documented without performing additional test-driven model
 The complete fitted pipeline is serialised, independently hash-verified and successfully reloaded.
 
 All eight Stage 1 ETA regression tasks have been implemented and their execution outputs verified.
+
+### 9.1 Frequency Encoding Methodology Audit
+
+The original implementation (Git commit `2acc60f`) used the assignment-permitted, target-independent frequency mapping from the entire training dataset. Although it did not use test observations or target information, its development validation observations contributed to the frequency counts. The corrected implementation learns frequencies within the relevant fitting fold or fixed fitting subset. The final model retains the exact prescribed `FunctionTransformer` architecture using full-training counts.
+
+The original and corrected development logs were matched by run ID across all 38 records. Mean absolute CV RMSE change was 0.002644 minutes (37 records with CV scores); mean absolute fixed validation RMSE change was 0.005378 minutes (38 records). These aggregate differences include a KNN configuration change from k=15 to k=17 and are not a controlled estimate of frequency encoding alone.
+
+| Selected Lasso metric | Original | Corrected |
+|---|---:|---:|
+| CV RMSE | 4.803394 | 4.803348 |
+| CV standard deviation | 0.130322 | 0.129982 |
+| Fixed validation RMSE | 4.780293 | 4.780293 |
+| Test RMSE | 4.914666066 | 4.914666066 |
+| Test MAE | 3.522528805 | 3.522528805 |
+| Test R² | 0.888965016 | 0.888965016 |
+
+LASSO_006 remained the winning configuration, with alpha 0.03162277660168379. The final test metrics agreed to nine decimal places, and all 2,392 predictions matched the existing saved artefact. Residual statistics were reproduced unchanged. The corrected experiment log contains 39 records with test metrics exclusively in the single FINAL row. The improvement over baseline remains 66.6794%.
+
+The correction improves isolation of learned feature statistics during development; it does not remove the documented OOB preprocessing limitation or make the reused development validation and test datasets fresh independent holdouts.

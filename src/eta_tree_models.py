@@ -36,13 +36,28 @@ def evaluate_random_forest(
 
     pipeline = build_model_pipeline(
         model=model,
-        freq_counts=freq_counts,
+        freq_counts=None,
         linear_family=False
     )
 
     print("\nTraining Random Forest...")
 
     pipeline.fit(X_eta_fit, y_eta_fit)
+
+    expected_counts = (
+        X_eta_fit["restaurant_id"]
+        .value_counts()
+        .to_dict()
+    )
+
+    assert (
+        pipeline.named_steps["features"].freq_counts_
+        == expected_counts
+    )
+
+    print(
+        "Random Forest frequency isolation: PASSED"
+    )
 
     val_predictions = pipeline.predict(X_eta_val)
 
@@ -201,7 +216,7 @@ def evaluate_xgboost(
 
     pipeline = build_model_pipeline(
         model=model,
-        freq_counts=freq_counts,
+        freq_counts=None,
         linear_family=False
     )
 
@@ -212,6 +227,23 @@ def evaluate_xgboost(
             X_eta_fit,
             y_eta_fit
         )
+    )
+
+    expected_counts = (
+        X_eta_fit["restaurant_id"]
+        .value_counts()
+        .to_dict()
+    )
+
+    assert (
+        preprocessing_pipeline.named_steps[
+            "features"
+        ].freq_counts_
+        == expected_counts
+    )
+
+    print(
+        "XGBoost frequency isolation: PASSED"
     )
 
     X_val_transformed = (

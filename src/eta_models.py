@@ -31,7 +31,7 @@ def evaluate_linear_regression(
 
     pipeline = build_model_pipeline(
         model=LinearRegression(),
-        freq_counts=freq_counts,
+        freq_counts=None,
         linear_family=True
     )
 
@@ -147,7 +147,7 @@ def evaluate_knn_regression(
 
     pipeline = build_model_pipeline(
         model=KNeighborsRegressor(n_jobs=1),
-        freq_counts=freq_counts,
+        freq_counts=None,
         linear_family=True
     )
 
@@ -233,7 +233,7 @@ def evaluate_regularised_models(
 
         pipeline = build_model_pipeline(
             model=model,
-            freq_counts=freq_counts,
+            freq_counts=None,
             linear_family=True
         )
 

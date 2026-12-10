@@ -28,7 +28,7 @@ def tune_lasso(
 
     pipeline = build_model_pipeline(
         model=Lasso(max_iter=20000),
-        freq_counts=freq_counts,
+        freq_counts=None,
         linear_family=True
     )
 
@@ -76,7 +76,7 @@ def tune_random_forest(
 
     pipeline = build_model_pipeline(
         model=model,
-        freq_counts=freq_counts,
+        freq_counts=None,
         linear_family=False
     )
 
