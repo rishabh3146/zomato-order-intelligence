@@ -1,0 +1,37 @@
+rank,feature,mean_absolute_shap
+1,numeric__distance_rider_interaction,0.7520139696339615
+2,numeric__order_value_inr,0.7267544818328605
+3,numeric__distance_km,0.583106406897053
+4,categorical__payment_mode_cod,0.49153622649578893
+5,numeric__prep_time_min,0.4326671305884595
+6,numeric__avg_prep_min,0.3795211388543282
+7,numeric__rider_load,0.2963861955023066
+8,numeric__promo_used,0.2874080522487808
+9,numeric__restaurant_frequency,0.2665582194295775
+10,numeric__hour,0.24413518277704066
+11,numeric__rating,0.24044217140612925
+12,categorical__weather_heavy_rain,0.18741302085816697
+13,numeric__items,0.15695927283803238
+14,numeric__price_tier,0.10818799089013868
+15,numeric__hour_sin,0.09285476250485611
+16,categorical__payment_mode_upi,0.0819686527545636
+17,categorical__city_Pune,0.08193047728755393
+18,categorical__city_Delhi,0.07548663787339902
+19,categorical__payment_mode_card,0.06664811059086775
+20,categorical__cuisine_Chinese,0.06128517474601883
+21,categorical__city_Hyderabad,0.060054437645116664
+22,categorical__city_Mumbai,0.055816946861076785
+23,categorical__weather_clear,0.04757219073082926
+24,categorical__cuisine_Biryani,0.04687771439047808
+25,categorical__weather_rain,0.04506228828815748
+26,categorical__city_Bengaluru,0.044785650918682855
+27,categorical__cuisine_Desserts,0.039153980818031245
+28,categorical__cuisine_Pizza,0.03882585689666865
+29,categorical__distance_band_short,0.03451246501363647
+30,numeric__hour_cos,0.034432141965956065
+31,categorical__cuisine_South Indian,0.033087314777384316
+32,categorical__payment_mode_wallet,0.033061563156403635
+33,categorical__cuisine_North Indian,0.03186740956338338
+34,numeric__is_peak_hour,0.02925898716103653
+35,categorical__distance_band_medium,0.02171583989793575
+36,categorical__distance_band_long,0.0

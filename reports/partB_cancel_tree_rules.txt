@@ -1,0 +1,43 @@
+|--- numeric__distance_rider_interaction <= 17.650
+|   |--- categorical__payment_mode_cod <= 0.500
+|   |   |--- numeric__order_value_inr <= 1095.500
+|   |   |   |--- categorical__weather_heavy_rain <= 0.500
+|   |   |   |   |--- truncated branch of depth 2
+|   |   |   |--- categorical__weather_heavy_rain >  0.500
+|   |   |   |   |--- truncated branch of depth 2
+|   |   |--- numeric__order_value_inr >  1095.500
+|   |   |   |--- categorical__weather_heavy_rain <= 0.500
+|   |   |   |   |--- truncated branch of depth 2
+|   |   |   |--- categorical__weather_heavy_rain >  0.500
+|   |   |   |   |--- truncated branch of depth 2
+|   |--- categorical__payment_mode_cod >  0.500
+|   |   |--- numeric__order_value_inr <= 844.500
+|   |   |   |--- numeric__rider_load <= 4.500
+|   |   |   |   |--- truncated branch of depth 2
+|   |   |   |--- numeric__rider_load >  4.500
+|   |   |   |   |--- weights: [21.000, 7.000] class: 0
+|   |   |--- numeric__order_value_inr >  844.500
+|   |   |   |--- numeric__rider_load <= 3.500
+|   |   |   |   |--- truncated branch of depth 2
+|   |   |   |--- numeric__rider_load >  3.500
+|   |   |   |   |--- truncated branch of depth 2
+|--- numeric__distance_rider_interaction >  17.650
+|   |--- categorical__payment_mode_cod <= 0.500
+|   |   |--- numeric__distance_rider_interaction <= 26.890
+|   |   |   |--- numeric__order_value_inr <= 1368.000
+|   |   |   |   |--- truncated branch of depth 2
+|   |   |   |--- numeric__order_value_inr >  1368.000
+|   |   |   |   |--- truncated branch of depth 2
+|   |   |--- numeric__distance_rider_interaction >  26.890
+|   |   |   |--- numeric__order_value_inr <= 873.000
+|   |   |   |   |--- truncated branch of depth 2
+|   |   |   |--- numeric__order_value_inr >  873.000
+|   |   |   |   |--- truncated branch of depth 2
+|   |--- categorical__payment_mode_cod >  0.500
+|   |   |--- categorical__city_Mumbai <= 0.500
+|   |   |   |--- numeric__prep_time_min <= 22.900
+|   |   |   |   |--- truncated branch of depth 2
+|   |   |   |--- numeric__prep_time_min >  22.900
+|   |   |   |   |--- weights: [34.000, 3.000] class: 0
+|   |   |--- categorical__city_Mumbai >  0.500
+|   |   |   |--- weights: [18.000, 27.000] class: 1

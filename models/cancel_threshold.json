@@ -1,0 +1,18 @@
+{
+    "model": "Default Logistic Regression",
+    "threshold": 0.1,
+    "default_threshold": 0.5,
+    "decision_rule": "probability > threshold",
+    "selection_method": "Minimum training OOF business cost",
+    "false_negative_cost_inr": 120,
+    "false_positive_cost_inr": 15,
+    "cv_folds": 5,
+    "random_state": 42,
+    "threshold_grid": {
+        "start": 0.05,
+        "stop": 0.95,
+        "step": 0.01
+    },
+    "oof_cost_per_1000": 5684.5735785953175,
+    "data_version": "00e17bb4d25310fac693d2bebc54a64cba72cacb88742595b17b18d3ea43919d"
+}

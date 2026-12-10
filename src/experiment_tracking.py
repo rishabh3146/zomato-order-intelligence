@@ -1,3 +1,4 @@
+import csv
 import hashlib
 import json
 
@@ -90,6 +91,183 @@ def create_experiment_record(
         "notes": notes
     }
 
+def merge_eta_experiment_records(table):
+
+    assert not table["run_id"].str.startswith(
+        "CANCEL_"
+    ).any()
+
+    incoming_rows = list(
+        csv.DictReader(
+            table.to_csv(
+                index=False,
+                lineterminator="\n"
+            ).splitlines()
+        )
+    )
+
+    incoming_ids = {
+        row["run_id"]
+        for row in incoming_rows
+    }
+
+    if EXPERIMENT_LOG_PATH.exists():
+
+        with EXPERIMENT_LOG_PATH.open(
+            "r",
+            newline="",
+            encoding="utf-8"
+        ) as file:
+
+            reader = csv.DictReader(file)
+
+            columns = list(reader.fieldnames)
+
+            existing_rows = list(reader)
+
+    else:
+
+        columns = EXPERIMENT_COLUMNS.copy()
+
+        existing_rows = []
+
+    for column in EXPERIMENT_COLUMNS:
+
+        if column not in columns:
+
+            columns.append(column)
+
+    existing_ids = [
+        row["run_id"]
+        for row in existing_rows
+    ]
+
+    assert len(existing_ids) == len(
+        set(existing_ids)
+    )
+
+    incoming_by_id = {
+        row["run_id"]: row
+        for row in incoming_rows
+    }
+
+    merged_rows = []
+
+    for old_row in existing_rows:
+
+        run_id = old_row["run_id"]
+
+        if run_id in incoming_by_id:
+
+            updated_row = old_row.copy()
+
+            assert old_row["data_version"] == (
+                incoming_by_id[run_id]["data_version"]
+            )
+
+            updated_row.update(
+                incoming_by_id[run_id]
+            )
+
+            merged_rows.append(updated_row)
+
+        else:
+
+            merged_rows.append(
+                old_row.copy()
+            )
+
+    for row in incoming_rows:
+
+        if row["run_id"] not in existing_ids:
+
+            merged_rows.append(row)
+
+    expected_ids = (
+        set(existing_ids) | incoming_ids
+    )
+
+    temp_path = EXPERIMENT_LOG_PATH.with_suffix(
+        ".tmp"
+    )
+
+    EXPERIMENT_LOG_PATH.parent.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    with temp_path.open(
+        "w",
+        newline="",
+        encoding="utf-8"
+    ) as file:
+
+        writer = csv.DictWriter(
+            file,
+            fieldnames=columns,
+            restval="",
+            lineterminator="\n"
+        )
+
+        writer.writeheader()
+
+        writer.writerows(merged_rows)
+
+    with temp_path.open(
+        "r",
+        newline="",
+        encoding="utf-8"
+    ) as file:
+
+        reader = csv.DictReader(file)
+
+        saved_columns = reader.fieldnames
+
+        saved_rows = list(reader)
+
+    assert saved_columns == columns
+
+    saved_by_id = {
+        row["run_id"]: row
+        for row in saved_rows
+    }
+
+    assert len(saved_by_id) == len(saved_rows)
+
+    assert set(saved_by_id) == expected_ids
+
+    for old_row in existing_rows:
+
+        run_id = old_row["run_id"]
+
+        if run_id not in incoming_ids:
+
+            for column, value in old_row.items():
+
+                assert saved_by_id[run_id][column] == value
+
+    for incoming_row in incoming_rows:
+
+        run_id = incoming_row["run_id"]
+
+        for column, value in incoming_row.items():
+
+            assert saved_by_id[run_id][column] == value
+
+    temp_path.replace(
+        EXPERIMENT_LOG_PATH
+    )
+
+    print("\nSchema-preserving ETA log update passed.")
+
+    print("Previous records:", len(existing_rows))
+
+    print("Incoming ETA records:", len(incoming_rows))
+
+    print("Total records:", len(saved_rows))
+
+    print("Total columns:", len(columns))
+
 def save_experiment_log(
     records,
     require_final=False
@@ -151,15 +329,7 @@ def save_experiment_log(
 
         assert final_mask.sum() == 0
 
-    EXPERIMENT_LOG_PATH.parent.mkdir(
-        parents=True,
-        exist_ok=True
-    )
-
-    table.to_csv(
-        EXPERIMENT_LOG_PATH,
-        index=False
-    )
+    merge_eta_experiment_records(table)
 
     print("\nExperiment log saved:")
     print(EXPERIMENT_LOG_PATH)
@@ -169,3 +339,124 @@ def save_experiment_log(
     print("FINAL records:", int(final_mask.sum()))
 
     return table
+
+def append_experiment_records(records):
+
+    assert records, "No experiment records provided"
+
+    with EXPERIMENT_LOG_PATH.open(
+        "r",
+        newline="",
+        encoding="utf-8"
+    ) as file:
+
+        reader = csv.DictReader(file)
+
+        old_columns = list(reader.fieldnames)
+
+        existing_rows = list(reader)
+
+    columns = old_columns.copy()
+
+    for record in records:
+
+        for column in record:
+
+            if column not in columns:
+
+                columns.append(column)
+
+    existing_ids = {
+        row["run_id"]
+        for row in existing_rows
+    }
+
+    incoming_ids = [
+        row["run_id"]
+        for row in records
+    ]
+
+    assert len(existing_ids) == len(existing_rows)
+
+    assert len(incoming_ids) == len(set(incoming_ids))
+
+    new_rows = [
+        record
+        for record in records
+        if record["run_id"] not in existing_ids
+    ]
+
+    all_rows = existing_rows + new_rows
+
+    temp_path = EXPERIMENT_LOG_PATH.with_suffix(
+        ".tmp"
+    )
+
+    with temp_path.open(
+        "w",
+        newline="",
+        encoding="utf-8"
+    ) as file:
+
+        writer = csv.DictWriter(
+            file,
+            fieldnames=columns,
+            restval="",
+            lineterminator="\n"
+        )
+
+        writer.writeheader()
+
+        writer.writerows(all_rows)
+
+    with temp_path.open(
+        "r",
+        newline="",
+        encoding="utf-8"
+    ) as file:
+
+        reader = csv.DictReader(file)
+
+        saved_columns = reader.fieldnames
+
+        saved_rows = list(reader)
+
+    assert saved_columns == columns
+
+    assert len(saved_rows) == len(all_rows)
+
+    for old, new in zip(
+        existing_rows,
+        saved_rows[:len(existing_rows)]
+    ):
+
+        for column in old_columns:
+
+            assert old[column] == new[column]
+
+    saved_ids = [
+        row["run_id"]
+        for row in saved_rows
+    ]
+
+    assert len(saved_ids) == len(set(saved_ids))
+
+    assert set(incoming_ids).issubset(saved_ids)
+
+    assert b"\r\n" not in temp_path.read_bytes()
+
+    temp_path.replace(EXPERIMENT_LOG_PATH)
+
+    print("\nExperiment log updated.")
+
+    print("Previous records:", len(existing_rows))
+
+    print("New records:", len(new_rows))
+
+    print("Total records:", len(saved_rows))
+
+    print("Total columns:", len(columns))
+
+    print("Existing experiment values preserved.")
+
+    print("Experiment log validation passed.")

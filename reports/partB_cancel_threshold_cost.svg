@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="600" viewBox="0 0 1000 600">
+<rect width="100%" height="100%" fill="white"/>
+<g font-family="Arial, sans-serif" fill="#222">
+<text x="500" y="35" text-anchor="middle" font-size="24" font-weight="bold">Cancellation Threshold vs Business Cost</text>
+<text x="500" y="60" text-anchor="middle" font-size="14">Training out-of-fold predictions only</text>
+<line x1="100" y1="500.0" x2="950" y2="500.0" stroke="#ddd"/>
+<text x="90" y="505.0" text-anchor="end" font-size="13">5000</text>
+<line x1="100" y1="440.0" x2="950" y2="440.0" stroke="#ddd"/>
+<text x="90" y="445.0" text-anchor="end" font-size="13">5500</text>
+<line x1="100" y1="380.0" x2="950" y2="380.0" stroke="#ddd"/>
+<text x="90" y="385.0" text-anchor="end" font-size="13">6000</text>
+<line x1="100" y1="320.0" x2="950" y2="320.0" stroke="#ddd"/>
+<text x="90" y="325.0" text-anchor="end" font-size="13">6500</text>
+<line x1="100" y1="260.0" x2="950" y2="260.0" stroke="#ddd"/>
+<text x="90" y="265.0" text-anchor="end" font-size="13">7000</text>
+<line x1="100" y1="200.0" x2="950" y2="200.0" stroke="#ddd"/>
+<text x="90" y="205.0" text-anchor="end" font-size="13">7500</text>
+<line x1="100" y1="140.0" x2="950" y2="140.0" stroke="#ddd"/>
+<text x="90" y="145.0" text-anchor="end" font-size="13">8000</text>
+<line x1="100" y1="80.0" x2="950" y2="80.0" stroke="#ddd"/>
+<text x="90" y="85.0" text-anchor="end" font-size="13">8500</text>
+<text x="100.0" y="525" text-anchor="middle" font-size="13">0.05</text>
+<text x="147.22222222222223" y="525" text-anchor="middle" font-size="13">0.10</text>
+<text x="288.8888888888889" y="525" text-anchor="middle" font-size="13">0.25</text>
+<text x="525.0" y="525" text-anchor="middle" font-size="13">0.50</text>
+<text x="761.111111111111" y="525" text-anchor="middle" font-size="13">0.75</text>
+<text x="949.9999999999999" y="525" text-anchor="middle" font-size="13">0.95</text>
+<path d="M100 80 V500 H950" stroke="#333" fill="none"/>
+<polyline points="100.00,273.37 109.44,331.31 118.89,375.52 128.33,403.18 137.78,411.27 147.22,417.85 156.67,411.27 166.11,412.02 175.56,414.84 185.00,407.50 194.44,391.89 203.89,385.87 213.33,385.31 222.78,374.21 232.22,370.82 241.67,359.53 251.11,351.63 260.56,337.14 270.00,339.21 279.44,339.40 288.89,330.75 298.33,324.73 307.78,317.58 317.22,304.60 326.67,305.16 336.11,298.95 345.56,298.20 355.00,290.49 364.44,283.15 373.89,273.75 383.33,261.71 392.78,251.73 402.22,247.41 411.67,247.97 421.11,241.58 430.56,237.81 440.00,234.24 449.44,231.98 458.89,228.03 468.33,220.51 477.78,219.75 487.22,214.11 496.67,209.03 506.11,208.09 515.56,200.75 525.00,195.11 534.44,193.79 543.89,192.66 553.33,185.89 562.78,183.07 572.22,177.61 581.67,178.55 591.11,177.05 600.56,174.60 610.00,173.29 619.44,173.66 628.89,172.35 638.33,172.91 647.78,172.91 657.22,171.59 666.67,167.08 676.11,167.08 685.56,167.27 695.00,165.95 704.44,165.95 713.89,164.63 723.33,164.63 732.78,163.13 742.22,163.32 751.67,163.32 761.11,163.32 770.56,163.32 780.00,163.69 789.44,162.19 798.89,162.19 808.33,162.19 817.78,162.19 827.22,162.19 836.67,162.37 846.11,162.37 855.56,162.37 865.00,160.87 874.44,160.87 883.89,160.87 893.33,157.86 902.78,157.86 912.22,157.86 921.67,157.86 931.11,157.86 940.56,157.86 950.00,157.86" fill="none" stroke="#2563eb" stroke-width="3"/>
+<line x1="147.22222222222223" y1="417.8511705685619" x2="147.22222222222223" y2="500" stroke="#15803d" stroke-dasharray="5 4"/>
+<circle cx="147.22222222222223" cy="417.8511705685619" r="6" fill="#15803d"/>
+<text x="159.22222222222223" y="399.8511705685619" font-size="14" fill="#15803d">t=0.10: INR 5,684.57</text>
+<line x1="525.0" y1="195.10869565217382" x2="525.0" y2="500" stroke="#b45309" stroke-dasharray="5 4"/>
+<circle cx="525.0" cy="195.10869565217382" r="6" fill="#b45309"/>
+<text x="537.0" y="177.10869565217382" font-size="14" fill="#b45309">t=0.50: INR 7,540.76</text>
+<text x="525" y="565" text-anchor="middle" font-size="16">Classification threshold</text>
+<text x="25" y="290" text-anchor="middle" font-size="16" transform="rotate(-90 25 290)">Cost per 1000 orders (INR)</text>
+</g>
+</svg>
