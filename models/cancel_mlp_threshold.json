@@ -1,0 +1,27 @@
+{
+    "model": "PyTorch MLP",
+    "input_dim": 31,
+    "hidden_layers": [
+        64,
+        32
+    ],
+    "threshold": 0.62,
+    "decision_rule": "probability > threshold",
+    "selection_method": "Minimum validation business cost",
+    "false_negative_cost_inr": 120,
+    "false_positive_cost_inr": 15,
+    "threshold_grid": {
+        "start": 0.05,
+        "stop": 0.95,
+        "step": 0.01
+    },
+    "random_state": 42,
+    "validation_size": 0.2,
+    "best_epoch": 23,
+    "best_validation_ap": 0.27255870364944196,
+    "validation_cost_per_1000": 5321.316614420063,
+    "positive_class_weight": 14.277444839477539,
+    "checkpoint": "models/cancel_mlp.pt",
+    "preprocessing_artifact": "models/cancel_pipeline.joblib",
+    "data_version": "00e17bb4d25310fac693d2bebc54a64cba72cacb88742595b17b18d3ea43919d"
+}

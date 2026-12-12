@@ -297,3 +297,48 @@ Results are obtained from the project's synthetic dataset and do not establish e
 Only load trusted Joblib artefacts. Pickle-based deserialisation may execute arbitrary code.
 
 SHA-256 verification checks file integrity but does not independently establish artefact authenticity or safety.
+
+### Part B — Stage 3: PyTorch Neural-Network Challenger
+
+A multilayer perceptron was developed to challenge the selected logistic regression cancellation classifier.
+
+- Architecture: 31 → 64 → 32 → 1
+- Trainable parameters: 4,353
+- Batch normalization, ReLU and He initialization
+- Weighted BCEWithLogitsLoss and Adam optimizer
+- Stratified training-validation split
+- Learning-rate scheduling and early stopping
+- Best checkpoint: epoch 23
+- Checkpoint reload verification: zero validation logit difference
+
+#### Final Cancellation Model Comparison
+
+| Metric | Logistic Regression | PyTorch MLP |
+|---|---:|---:|
+| Test PR-AUC (AP) | 0.3336 | 0.2570 |
+| Precision | 0.2140 | 0.2251 |
+| Recall | 0.5860 | 0.5478 |
+| F1-score | 0.3135 | 0.3191 |
+| Cost per 1,000 orders (INR) | 5,380.43 | 5,418.06 |
+| Decision threshold | 0.10 | 0.62 |
+
+**Selected deployment model:** Logistic regression, owing to its superior average precision, recall, lower observed business cost and greater interpretability.
+
+#### Reproduce Stage 3
+
+From the repository root, with the project dependencies installed and the Stage 2 model artefacts available:
+
+```bash
+python scripts/partB_neural_challenger.py
+```
+
+#### Outputs
+
+- [Neural challenger report](reports/partB_neural_challenger.md)
+- [Training history](reports/partB_neural_training_history.csv)
+- [Threshold sweep](reports/partB_neural_threshold_sweep.csv)
+- [Final model comparison](reports/partB_neural_comparison.csv)
+- [Test predictions](reports/partB_neural_test_predictions.csv)
+- [Experiment log](experiments/experiment_log.csv)
+
+Both the trained neural challenger and the selected logistic regression model are retained in the repository.
