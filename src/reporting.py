@@ -575,3 +575,57 @@ def generate_audit_report(
     )
 
     return report_path
+
+def update_report_section(report_path, heading, content):
+    """Insert or replace a Markdown section without losing others."""
+
+    report_path = Path(report_path)
+
+    existing = (
+        report_path.read_text(encoding="utf-8")
+        if report_path.exists()
+        else ""
+    )
+
+    lines = existing.splitlines()
+
+    start = next(
+        (
+            i for i, line in enumerate(lines)
+            if line == heading
+        ),
+        None,
+    )
+
+    section = f"{heading}\n\n{content.strip()}"
+
+    if start is None:
+        updated = (
+            existing.rstrip() + "\n\n" + section
+        ).strip()
+
+    else:
+        end = next(
+            (
+                i for i in range(start + 1, len(lines))
+                if lines[i].startswith("## ")
+            ),
+            len(lines),
+        )
+
+        updated = "\n\n".join(
+            part.strip()
+            for part in [
+                "\n".join(lines[:start]),
+                section,
+                "\n".join(lines[end:]),
+            ]
+            if part.strip()
+        )
+
+    report_path.write_text(
+        updated + "\n",
+        encoding="utf-8",
+    )
+
+    return report_path

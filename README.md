@@ -108,9 +108,9 @@ text, impossible values and anomalous orders. These are addressed in Part A.
 |---|---|
 | Environment setup | Completed |
 | Dataset generation | Completed |
-| Part A | Pending |
-| Part B | Pending |
-| Part C | Pending |
+| Part A | Completed |
+| Part B | Completed |
+| Part C | Completed |
 | Part D | Pending |
 | Part E | Pending |
 
@@ -298,6 +298,36 @@ Only load trusted Joblib artefacts. Pickle-based deserialisation may execute arb
 
 SHA-256 verification checks file integrity but does not independently establish artefact authenticity or safety.
 
+### Part B — Stage 2: Cancellation-Risk Classification
+
+**Status: Completed**
+
+Cancellation-risk classification evaluates models for a rare-event prediction task using leakage-safe preprocessing, cross-validation, cost-sensitive threshold selection and model explainability.
+
+Logistic regression was selected as the final classical cancellation classifier.
+
+#### Final Results
+
+| Metric | Result |
+|---|---:|
+| Selected model | Logistic Regression |
+| Decision threshold | 0.10 |
+| Test average precision | 0.3336 |
+| Test precision | 0.2140 |
+| Test recall | 0.5860 |
+| Test F1-score | 0.3135 |
+| Cost per 1,000 orders (INR) | 5,380.43 |
+
+#### Deliverables
+
+- [Cancellation-risk classification report](reports/partB_cancel_risk.md)
+- [Threshold evaluation](reports/partB_cancel_threshold_sweep.csv)
+- [Final test predictions](reports/partB_cancel_final_predictions.csv)
+- [SHAP global feature importance](reports/partB_cancel_shap_global.csv)
+- [Decision tree rules](reports/partB_cancel_tree_rules.txt)
+- Fitted classifier: `models/cancel_pipeline.joblib`
+- Decision threshold: `models/cancel_threshold.json`
+
 ### Part B — Stage 3: PyTorch Neural-Network Challenger
 
 A multilayer perceptron was developed to challenge the selected logistic regression cancellation classifier.
@@ -342,3 +372,102 @@ python scripts/partB_neural_challenger.py
 - [Experiment log](experiments/experiment_log.csv)
 
 Both the trained neural challenger and the selected logistic regression model are retained in the repository.
+
+## Part C — Customer Segmentation, Anomaly Detection and Restaurant Recommendation
+
+**Status: Completed**
+
+Part C implements unsupervised customer segmentation, statistical and multivariate anomaly detection, and item-based collaborative filtering.
+
+### Customer Segmentation and PCA
+
+K-Means clustering was evaluated for K=2 through K=7 using four standardised customer behavioural features. Model selection uses WCSS and the exact Dunn index.
+
+| Metric | Result |
+|---|---:|
+| Customers | 1,800 |
+| Selected number of clusters | 3 |
+| Selected WCSS | 900.642647 |
+| Maximum Dunn index | 0.334182 |
+| Variance retained by two principal components | 93.8679% |
+| Components required for 95% variance | 3 |
+| Variance retained by three components | 97.2378% |
+
+The three identified customer segments are:
+
+| Segment | Customers |
+|---|---:|
+| Premium night-time customers | 338 |
+| Occasional budget customers | 842 |
+| Frequent promotion-oriented customers | 620 |
+
+### Anomaly Detection
+
+The combined cleaned dataset contains 11,960 orders and all 120 injected ground-truth anomalies.
+
+| Method | Flagged orders | Precision | Recall | F1-score |
+|---|---:|---:|---:|---:|
+| Z-score | 120 | 1.000000 | 1.000000 | 1.000000 |
+| IQR | 156 | 0.769231 | 1.000000 | 0.869565 |
+| Isolation Forest | 120 | 0.975000 | 0.975000 | 0.975000 |
+
+Isolation Forest contamination sensitivity was evaluated at 0.005, 0.010 and 0.020. The best tested contamination was 0.010.
+
+Z-score is recommended for the extreme order-value anomalies represented in the supplied synthetic dataset. Perfect retrospective detection does not establish equivalent performance on production data.
+
+### Restaurant Recommendation
+
+Mean-centred item-based collaborative filtering uses cosine similarity, a maximum of 10 positively similar rated neighbours, deterministic tie-breaking and user/global mean fallback rules.
+
+| Metric | Result |
+|---|---:|
+| Users | 2,996 |
+| Rated restaurants | 80 |
+| Observed ratings | 19,694 |
+| Matrix sparsity | 91.783211% |
+| Training ratings | 15,755 |
+| Held-out ratings | 3,939 |
+| Global-mean baseline RMSE | 1.175105 |
+| Item-based RMSE | 1.005450 |
+| Relative RMSE improvement | 14.437399% |
+
+After held-out evaluation, the recommender was refitted using all observed ratings.
+
+All 15 final recommendations for users 1, 2 and 3 match the assignment reference restaurant IDs in the required order.
+
+### Reproduce Part C
+
+From the repository root, with the project dependencies installed and Part A datasets available:
+
+```bash
+python -m scripts.partC_segmentation
+python -m scripts.partC_anomaly
+python -m scripts.partC_recommender
+```
+
+The scripts independently update their respective report sections. Repeated execution within the verified development environment produces identical report content.
+
+### Implementation Modules
+
+| File | Responsibility |
+|---|---|
+| `src/segmentation.py` | Standardisation, K-Means, Dunn index, segment profiling and PCA |
+| `src/anomaly_detection.py` | Anomaly detectors, evaluation and contamination sensitivity |
+| `src/recommender.py` | Rating matrix, cosine similarity, prediction and recommendation |
+| `src/reporting.py` | Shared Markdown reporting and section updates |
+| `scripts/partC_segmentation.py` | Segmentation and PCA execution |
+| `scripts/partC_anomaly.py` | Anomaly detection execution |
+| `scripts/partC_recommender.py` | Recommendation evaluation and generation |
+
+### Part C Report
+
+[View the complete customer intelligence report](reports/partC_customer_intelligence.md)
+
+### Limitations
+
+- All results are obtained from synthetic data.
+- Two-dimensional PCA does not preserve all behavioural information.
+- Z-score detection is sensitive to skewness and extreme observations.
+- Collaborative filtering is limited by rating sparsity and cold-start users.
+- Restaurants without observed ratings are outside the recommendation candidate set.
+- Held-out RMSE evaluates rating prediction error rather than direct ranking quality.
