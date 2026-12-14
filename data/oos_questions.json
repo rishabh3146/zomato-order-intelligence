@@ -1,0 +1,34 @@
+[
+    {
+      "question": "Can I schedule my lunch delivery for tomorrow afternoon?",
+      "type": "near_domain"
+    },
+    {
+      "question": "How can I download a GST invoice for my food order?",
+      "type": "near_domain"
+    },
+    {
+      "question": "Can I transfer my wallet balance to my bank account?",
+      "type": "near_domain"
+    },
+    {
+      "question": "How do I change the delivery address after placing an order?",
+      "type": "near_domain"
+    },
+    {
+      "question": "What is the capital of Argentina?",
+      "type": "far_domain"
+    },
+    {
+      "question": "How do I solve a quadratic equation?",
+      "type": "far_domain"
+    },
+    {
+      "question": "Why does the Moon have different phases?",
+      "type": "far_domain"
+    },
+    {
+      "question": "How does a combustion engine work?",
+      "type": "far_domain"
+    }
+  ]

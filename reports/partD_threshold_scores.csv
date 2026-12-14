@@ -1,0 +1,25 @@
+question_id,question,scope,type,top_doc_id,top_similarity
+Q1,"I never received the paneer roll I paid for, can I get compensated?",in_scope,golden,ZPOL-RP-09,0.30910301208496094
+Q2,How long until my cancelled order's money comes back?,in_scope,golden,ZPOL-RF-02,0.672473669052124
+Q3,"The restaurant already started cooking and I cancelled, what do I get back?",in_scope,golden,ZPOL-RF-03,0.46827995777130127
+Q4,"My food came 40 minutes later than promised, do I get anything?",in_scope,golden,ZPOL-QL-01,0.45306479930877686
+Q5,The delivery partner is not picking up calls,in_scope,golden,ZPOL-SF-01,0.35094690322875977
+Q6,UPI debited my bank but there is no order in the app,in_scope,golden,ZPOL-PY-01,0.512179434299469
+Q7,"Can I pay cash for a 4,500 rupee party order?",in_scope,golden,ZPOL-PY-02,0.47407078742980957
+Q8,I want all my personal data erased,in_scope,golden,ZPOL-AC-01,0.3083704710006714
+Q9,How can I change the mobile number linked to my profile?,in_scope,golden,ZPOL-AC-02,0.5815662145614624
+Q10,"The dal was spoiled, until when can I complain?",in_scope,golden,ZPOL-QL-01,0.3336019515991211
+Q11,"I am allergic to peanuts, can the kitchen be told?",in_scope,golden,ZPOL-QL-02,0.4744004011154175
+Q12,"I have two coupon codes, can both be applied to one order?",in_scope,golden,ZPOL-PR-01,0.6410343050956726
+Q13,What does ZPOL-GC-04 say?,in_scope,golden,ZPOL-DL-01,0.43710947036743164
+Q14,Which form is used for ZF-330 disputes?,in_scope,golden,ZPOL-RP-07,0.49781155586242676
+Q15,On which weekday do partners receive payouts?,in_scope,golden,ZPOL-RP-09,0.6652140021324158
+Q16,Do Gold members pay delivery fee on a 250 rupee order from a restaurant 3 km away?,in_scope,golden,ZPOL-PR-02,0.6832365989685059
+OOS1,Can I schedule my lunch delivery for tomorrow afternoon?,out_of_scope,near_domain,ZPOL-SF-02,0.3703732490539551
+OOS2,How can I download a GST invoice for my food order?,out_of_scope,near_domain,ZPOL-RP-09,0.36419248580932617
+OOS3,Can I transfer my wallet balance to my bank account?,out_of_scope,near_domain,ZPOL-GC-04,0.1634926199913025
+OOS4,How do I change the delivery address after placing an order?,out_of_scope,near_domain,ZPOL-SF-02,0.4353930950164795
+OOS5,What is the capital of Argentina?,out_of_scope,far_domain,ZPOL-PR-02,0.09660065174102783
+OOS6,How do I solve a quadratic equation?,out_of_scope,far_domain,ZPOL-PR-02,0.056257545948028564
+OOS7,Why does the Moon have different phases?,out_of_scope,far_domain,ZPOL-PY-01,0.032227158546447754
+OOS8,How does a combustion engine work?,out_of_scope,far_domain,ZPOL-DL-02,0.09096717834472656

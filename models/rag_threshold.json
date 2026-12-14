@@ -1,0 +1,12 @@
+{
+  "threshold": 0.25,
+  "score_type": "maximum_dense_cosine_similarity",
+  "comparison": ">=",
+  "retriever": "reranked",
+  "context_top_k": 3,
+  "calibration_questions": 24,
+  "golden_accepted": 16,
+  "oos_refused": 5,
+  "combined_accuracy": 0.875,
+  "selection_rule": "maximum_correct_then_lower_threshold"
+}

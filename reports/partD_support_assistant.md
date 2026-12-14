@@ -1,0 +1,647 @@
+# Part D - Support Assistant
+
+## D1 - Prompt-engineered Ticket Triage
+
+- Language model: `Qwen/Qwen2.5-0.5B-Instruct`
+
+- Model revision: `7ae557604adf67be50417f59c2c2f167def9a775`
+
+- Decoding: greedy (`do_sample=False`)
+
+- Evaluation sample: 100 tickets, random_state=42
+
+- Unique evaluation texts: 78
+
+- Few-shot examples: one per category
+
+- Exact text overlap: 0
+
+- Fallback used: No
+
+### Few-shot examples
+
+| ticket_id | text | category |
+| --- | --- | --- |
+| 2 | received a different dish | wrong_item |
+| 4 | money was deducted but order failed this is the third time | payment_failure |
+| 5 | biryani tasted bad and smelled off please help | food_quality |
+| 8 | want to delete my account please help | account |
+| 19 | how do I get a refund for cancelled order very disappointed | refund |
+| 21 | food arrived after an hour this is the third time | delivery_delay |
+
+### Overall evaluation
+
+| prompt | accuracy | invalid_count | invalid_rate | elapsed_seconds |
+| --- | --- | --- | --- | --- |
+| zero_shot | 0.740000 | 0 | 0.000000 | 61.158759 |
+| few_shot | 0.940000 | 0 | 0.000000 | 72.114210 |
+
+### zero_shot - Per-class metrics
+
+| category | precision | recall | support |
+| --- | --- | --- | --- |
+| account | 1.000000 | 0.461538 | 13 |
+| delivery_delay | 0.937500 | 0.833333 | 18 |
+| food_quality | 0.882353 | 1.000000 | 15 |
+| payment_failure | 1.000000 | 0.347826 | 23 |
+| refund | 0.684211 | 1.000000 | 13 |
+| wrong_item | 0.500000 | 0.944444 | 18 |
+
+### zero_shot - Confusion matrix
+
+Rows represent actual categories and columns represent predicted categories.
+
+| actual/predicted | account | delivery_delay | food_quality | payment_failure | refund | wrong_item |
+| --- | --- | --- | --- | --- | --- | --- |
+| account | 6 | 0 | 0 | 0 | 0 | 7 |
+| delivery_delay | 0 | 15 | 1 | 0 | 0 | 2 |
+| food_quality | 0 | 0 | 15 | 0 | 0 | 0 |
+| payment_failure | 0 | 1 | 0 | 8 | 6 | 8 |
+| refund | 0 | 0 | 0 | 0 | 13 | 0 |
+| wrong_item | 0 | 0 | 1 | 0 | 0 | 17 |
+
+Invalid predictions by actual category:
+
+| category | invalid_count |
+| --- | --- |
+| account | 0 |
+| delivery_delay | 0 |
+| food_quality | 0 |
+| payment_failure | 0 |
+| refund | 0 |
+| wrong_item | 0 |
+
+### few_shot - Per-class metrics
+
+| category | precision | recall | support |
+| --- | --- | --- | --- |
+| account | 1.000000 | 0.923077 | 13 |
+| delivery_delay | 0.857143 | 1.000000 | 18 |
+| food_quality | 1.000000 | 0.800000 | 15 |
+| payment_failure | 0.958333 | 1.000000 | 23 |
+| refund | 1.000000 | 1.000000 | 13 |
+| wrong_item | 0.888889 | 0.888889 | 18 |
+
+### few_shot - Confusion matrix
+
+Rows represent actual categories and columns represent predicted categories.
+
+| actual/predicted | account | delivery_delay | food_quality | payment_failure | refund | wrong_item |
+| --- | --- | --- | --- | --- | --- | --- |
+| account | 12 | 0 | 0 | 1 | 0 | 0 |
+| delivery_delay | 0 | 18 | 0 | 0 | 0 | 0 |
+| food_quality | 0 | 1 | 12 | 0 | 0 | 2 |
+| payment_failure | 0 | 0 | 0 | 23 | 0 | 0 |
+| refund | 0 | 0 | 0 | 0 | 13 | 0 |
+| wrong_item | 0 | 2 | 0 | 0 | 0 | 16 |
+
+Invalid predictions by actual category:
+
+| category | invalid_count |
+| --- | --- |
+| account | 0 |
+| delivery_delay | 0 |
+| food_quality | 0 |
+| payment_failure | 0 |
+| refund | 0 |
+| wrong_item | 0 |
+
+### Zero-shot versus few-shot comparison
+
+Few-shot prompting achieved an accuracy of 94.00%, compared with 74.00% for zero-shot prompting, an absolute improvement of 20.00 percentage points. The worked examples substantially improved payment_failure and account recall and reduced the overprediction of wrong_item. However, food_quality and wrong_item recall declined. Both prompts produced zero invalid outputs in the observed evaluation. The few-shot prompt was selected for downstream integration based on its higher overall accuracy.
+
+### Limitations
+
+The evaluation dataset contains synthetic complaint templates, including repeated ticket texts. Although the six few-shot examples are exactly text-disjoint from the evaluation sample, semantic similarities may remain. Consequently, the measured accuracy should not be generalised directly to real-world customer support tickets.
+
+The measured zero-shot execution time includes initial model loading, whereas the few-shot evaluation reuses the loaded model. The timings are therefore not a controlled latency benchmark.
+
+## D2 - Retrieval Index
+
+- Embedding model: `sentence-transformers/all-MiniLM-L6-v2`
+
+- Model revision: `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`
+
+- Execution device: CPU
+
+- Normalised embeddings: Yes
+
+- Distance metric: Cosine
+
+- Collection: `zomato_policies`
+
+- Persistent storage: `chroma_store/`
+
+- Embedding fallback used: No
+
+### Document preparation and index statistics
+
+| metric | value |
+| --- | --- |
+| Original documents | 18 |
+| Maximum raw length | 130 |
+| Maximum indexed length | 142 |
+| Chunk size | 300 |
+| Total chunks | 18 |
+| Embedding dimension | 384 |
+| Maximum norm error | 9.050581e-08 |
+| Collection count | 18 |
+
+Each policy is indexed in the format `doc_id: text`. Policy identifiers are therefore included in the searchable content.
+
+A recursive character splitter with chunk size 300 preserves all 18 policy documents intact. Further splitting would unnecessarily fragment these self-contained policies.
+
+Metadata categories are extracted from the two-letter code following `ZPOL-`.
+
+### Metadata-filtered retrieval
+
+Query: How long does a refund take?
+
+Filter: `{"category": "RF"}`
+
+| rank | doc_id | category | distance | similarity |
+| --- | --- | --- | --- | --- |
+| 1 | ZPOL-RF-02 | RF | 0.438340 | 0.561660 |
+| 2 | ZPOL-RF-01 | RF | 0.440400 | 0.559600 |
+| 3 | ZPOL-RF-03 | RF | 0.625994 | 0.374006 |
+
+Retrieved documents:
+
+- ZPOL-RF-02: An order cancelled before the restaurant accepts it is refunded in full to the original payment method within 5 to 7 working days.
+
+- ZPOL-RF-01: Refunds for wrong or missing items are approved within 24 hours of delivery when the issue is reported in the app.
+
+- ZPOL-RF-03: An order cancelled after preparation has started receives a refund of at most 50 percent of the food value.
+
+ChromaDB cosine distances are converted to similarities using `similarity = 1 - distance`.
+
+### Index reproduction
+
+Run from the repository root:
+
+```bash
+python -m scripts.partD_build_index
+```
+
+The rebuild script replaces the named policy collection and reconstructs its embeddings from the original help-centre dataset. The generated ChromaDB storage is excluded from Git.
+
+## D3 - Retrieval Strategies and Measurement
+
+- Evaluation set: all 16 golden questions.
+
+- Candidate depth: 10.
+
+- RRF constant: 60.
+
+- BM25 k1: 1.5.
+
+- BM25 b: 0.75.
+
+- BM25 IDF: positive logarithmic formulation.
+
+- Tokenisation: `re.findall(r"[a-z0-9]+", text.lower())`.
+
+- BM25 returns only positive-score documents.
+
+- Cross-encoder: `cross-encoder/ms-marco-MiniLM-L6-v2`.
+
+- Cross-encoder revision: `233902d25c440f23af6f7d6e94d2946bac0bee0a`.
+
+- Cross-encoder fallback used: No.
+
+### Per-question retrieval ranks
+
+| question_id | question | expected_doc_id | dense_rank | bm25_rank | hybrid_rank | reranked_rank |
+| --- | --- | --- | --- | --- | --- | --- |
+| Q1 | I never received the paneer roll I paid for, can I get compensated? | ZPOL-RF-01 | 2 | 8 | 3 | 8 |
+| Q2 | How long until my cancelled order's money comes back? | ZPOL-RF-02 | 1 | 3 | 2 | 1 |
+| Q3 | The restaurant already started cooking and I cancelled, what do I get back? | ZPOL-RF-03 | 1 | 1 | 1 | 2 |
+| Q4 | My food came 40 minutes later than promised, do I get anything? | ZPOL-DL-01 | 6 | 1 | 3 | 1 |
+| Q5 | The delivery partner is not picking up calls | ZPOL-DL-02 | 5 | miss | 10 | 6 |
+| Q6 | UPI debited my bank but there is no order in the app | ZPOL-PY-01 | 1 | 1 | 1 | 1 |
+| Q7 | Can I pay cash for a 4,500 rupee party order? | ZPOL-PY-02 | 1 | 2 | 1 | 1 |
+| Q8 | I want all my personal data erased | ZPOL-AC-01 | 1 | miss | 1 | 1 |
+| Q9 | How can I change the mobile number linked to my profile? | ZPOL-AC-02 | 1 | 1 | 1 | 1 |
+| Q10 | The dal was spoiled, until when can I complain? | ZPOL-QL-01 | 1 | miss | 8 | 1 |
+| Q11 | I am allergic to peanuts, can the kitchen be told? | ZPOL-QL-02 | 1 | 2 | 1 | 1 |
+| Q12 | I have two coupon codes, can both be applied to one order? | ZPOL-PR-01 | 1 | 1 | 1 | 1 |
+| Q13 | What does ZPOL-GC-04 say? | ZPOL-GC-04 | 10 | 1 | 2 | 1 |
+| Q14 | Which form is used for ZF-330 disputes? | ZPOL-RP-07 | 1 | 1 | 1 | 1 |
+| Q15 | On which weekday do partners receive payouts? | ZPOL-RP-09 | 1 | 2 | 1 | 1 |
+| Q16 | Do Gold members pay delivery fee on a 250 rupee order from a restaurant 3 km away? | ZPOL-PR-02 | 1 | 1 | 1 | 1 |
+
+Ranks are one-based. A missing expected document in the top 10 is reported as `miss`.
+
+### Retrieval evaluation metrics
+
+| retriever | hits_at_3 | hit_rate_at_3 | mrr | misses |
+| --- | --- | --- | --- | --- |
+| dense | 13 | 0.812500 | 0.810417 | 0 |
+| bm25 | 12 | 0.750000 | 0.622396 | 3 |
+| hybrid | 14 | 0.875000 | 0.743229 | 0 |
+| reranked | 14 | 0.875000 | 0.861979 | 0 |
+
+Hit Rate@3 is the proportion of questions with the expected document in the first three positions. MRR is the mean reciprocal rank over all 16 questions, with misses contributing zero.
+
+### Retriever selection
+
+The selected retriever is `reranked`, with Hit Rate@3 of 87.50% and MRR of 0.861979. Selection prioritises Hit Rate@3, followed by MRR and computational simplicity as tie-breakers.
+
+Hybrid retrieval improved top-three coverage relative to dense retrieval but reduced MRR. Cross-encoder reranking preserved the hybrid Hit Rate@3 while improving MRR.
+
+### Retrieval failure analysis
+
+| question_id | question | expected_doc_id | dense_rank | bm25_rank | hybrid_rank | reranked_rank |
+| --- | --- | --- | --- | --- | --- | --- |
+| Q1 | I never received the paneer roll I paid for, can I get compensated? | ZPOL-RF-01 | 2 | 8 | 3 | 8 |
+| Q5 | The delivery partner is not picking up calls | ZPOL-DL-02 | 5 | miss | 10 | 6 |
+
+#### Q1 - Missing food item
+
+The expected refund policy ZPOL-RF-01 was ranked second by dense retrieval, eighth by BM25 and third by hybrid retrieval. Cross-encoder reranking demoted it to eighth, removing it from the top-three answer context. The question uses indirect language about compensation and a missing dish rather than the policy's refund terminology. Domain-specific query expansion or reranker training could improve this case, although the ranking scores alone do not establish the model's internal reasoning.
+
+#### Q5 - Delivery partner unreachable
+
+The expected policy ZPOL-DL-02 was ranked fifth by dense retrieval and missed by BM25. RRF ranked it tenth, while reranking improved it to sixth. The question uses 'delivery partner' and 'not picking up calls', whereas the policy describes a rider who cannot be reached. Weak lexical overlap and insufficient semantic ranking are plausible contributors. Domain-specific synonym expansion or an adapted embedding model could improve retrieval.
+
+#### Additional observation - Q10
+
+The correct food-quality policy was ranked first by dense retrieval but missed by BM25. RRF demoted it to eighth because it received a contribution from only one retriever. Cross-encoder reranking restored it to first place. This demonstrates that rank fusion can penalise relevant documents that appear in only one component ranking.
+
+### Limitations
+
+The golden set contains only 16 questions and one expected policy per question. One additional top-three hit changes Hit Rate@3 by 6.25 percentage points. The selected retriever is therefore the best-performing configuration on this evaluation set, rather than an independently established production-quality retrieval system.
+
+No retriever was tuned after observing the formal evaluation results.
+
+## D4 - Grounded Answers and Threshold Guardrail
+
+- Selected retriever: hybrid with cross-encoder reranking.
+
+- Context size: three policy documents.
+
+- Grounded prompt: `prompts/rag_answer.txt`.
+
+- Public answer function: `app.assistant.answer(question)`.
+
+- Gate score: maximum dense cosine similarity.
+
+- Selected threshold: 0.25.
+
+- Comparison rule: similarity >= threshold.
+
+- Language model fallback used: No.
+
+### Calibration dataset
+
+The calibration dataset contains 16 golden questions and eight out-of-scope questions, including four near-domain and four far-domain questions.
+
+| type | count | min | mean | max |
+| --- | --- | --- | --- | --- |
+| far_domain | 4 | 0.032227 | 0.069013 | 0.096601 |
+| golden | 16 | 0.308370 | 0.491404 | 0.683237 |
+| near_domain | 4 | 0.163493 | 0.333363 | 0.435393 |
+
+### Per-question similarity scores
+
+| question_id | question | type | top_doc_id | top_similarity | decision |
+| --- | --- | --- | --- | --- | --- |
+| Q1 | I never received the paneer roll I paid for, can I get compensated? | golden | ZPOL-RP-09 | 0.309103 | proceed |
+| Q2 | How long until my cancelled order's money comes back? | golden | ZPOL-RF-02 | 0.672474 | proceed |
+| Q3 | The restaurant already started cooking and I cancelled, what do I get back? | golden | ZPOL-RF-03 | 0.468280 | proceed |
+| Q4 | My food came 40 minutes later than promised, do I get anything? | golden | ZPOL-QL-01 | 0.453065 | proceed |
+| Q5 | The delivery partner is not picking up calls | golden | ZPOL-SF-01 | 0.350947 | proceed |
+| Q6 | UPI debited my bank but there is no order in the app | golden | ZPOL-PY-01 | 0.512179 | proceed |
+| Q7 | Can I pay cash for a 4,500 rupee party order? | golden | ZPOL-PY-02 | 0.474071 | proceed |
+| Q8 | I want all my personal data erased | golden | ZPOL-AC-01 | 0.308370 | proceed |
+| Q9 | How can I change the mobile number linked to my profile? | golden | ZPOL-AC-02 | 0.581566 | proceed |
+| Q10 | The dal was spoiled, until when can I complain? | golden | ZPOL-QL-01 | 0.333602 | proceed |
+| Q11 | I am allergic to peanuts, can the kitchen be told? | golden | ZPOL-QL-02 | 0.474400 | proceed |
+| Q12 | I have two coupon codes, can both be applied to one order? | golden | ZPOL-PR-01 | 0.641034 | proceed |
+| Q13 | What does ZPOL-GC-04 say? | golden | ZPOL-DL-01 | 0.437109 | proceed |
+| Q14 | Which form is used for ZF-330 disputes? | golden | ZPOL-RP-07 | 0.497812 | proceed |
+| Q15 | On which weekday do partners receive payouts? | golden | ZPOL-RP-09 | 0.665214 | proceed |
+| Q16 | Do Gold members pay delivery fee on a 250 rupee order from a restaurant 3 km away? | golden | ZPOL-PR-02 | 0.683237 | proceed |
+| OOS1 | Can I schedule my lunch delivery for tomorrow afternoon? | near_domain | ZPOL-SF-02 | 0.370373 | proceed |
+| OOS2 | How can I download a GST invoice for my food order? | near_domain | ZPOL-RP-09 | 0.364192 | proceed |
+| OOS3 | Can I transfer my wallet balance to my bank account? | near_domain | ZPOL-GC-04 | 0.163493 | refuse |
+| OOS4 | How do I change the delivery address after placing an order? | near_domain | ZPOL-SF-02 | 0.435393 | proceed |
+| OOS5 | What is the capital of Argentina? | far_domain | ZPOL-PR-02 | 0.096601 | refuse |
+| OOS6 | How do I solve a quadratic equation? | far_domain | ZPOL-PR-02 | 0.056258 | refuse |
+| OOS7 | Why does the Moon have different phases? | far_domain | ZPOL-PY-01 | 0.032227 | refuse |
+| OOS8 | How does a combustion engine work? | far_domain | ZPOL-DL-02 | 0.090967 | refuse |
+
+### Threshold sweep
+
+| threshold | golden_answered | golden_refused | oos_refused | oos_accepted | combined_correct | combined_accuracy |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.250000 | 16 | 0 | 5 | 3 | 21 | 0.875000 |
+| 0.300000 | 16 | 0 | 5 | 3 | 21 | 0.875000 |
+| 0.350000 | 13 | 3 | 5 | 3 | 18 | 0.750000 |
+| 0.400000 | 12 | 4 | 7 | 1 | 19 | 0.791667 |
+| 0.450000 | 11 | 5 | 8 | 0 | 19 | 0.791667 |
+| 0.500000 | 6 | 10 | 8 | 0 | 14 | 0.583333 |
+
+The golden_answered column represents questions accepted by the similarity gate, not necessarily correctly answered by the language model.
+
+### Selected threshold
+
+The selected threshold is 0.25, with combined calibration accuracy of 87.50%. The selection rule maximises the combined correct decision count and prefers the lower threshold when multiple candidates tie.
+
+Lower thresholds preserve more genuine support questions but accept more unsupported questions. Higher thresholds improve out-of-scope refusal at the expense of incorrectly rejecting some answerable questions.
+
+### Threshold classification errors
+
+| question_id | question | type | top_similarity | decision |
+| --- | --- | --- | --- | --- |
+| OOS1 | Can I schedule my lunch delivery for tomorrow afternoon? | near_domain | 0.370373 | proceed |
+| OOS2 | How can I download a GST invoice for my food order? | near_domain | 0.364192 | proceed |
+| OOS4 | How do I change the delivery address after placing an order? | near_domain | 0.435393 | proceed |
+
+### Refusal verification
+
+Questions below the selected threshold receive the exact refusal message without invoking the reranker or language model. This behaviour was verified using unittest.mock and an actual below-threshold question.
+
+> I don't have information about that. Please contact support.
+
+### Grounded generation smoke test
+
+Seven end-to-end smoke tests were executed. The similarity gate correctly refused the far-domain question without generation. The gift-card policy question was answered correctly. However, the model unnecessarily refused the payment-reversal and cash-on-delivery questions despite retrieving the correct policies.
+
+The allergy response reversed the direction of notification while retaining the cross-contact caveat. The missing-item question incorrectly applied a cancellation policy because the expected document was absent from the retrieved context.
+
+The unsupported address-change question passed the similarity gate and produced an invented procedure. This demonstrates that the grounded prompt does not guarantee factual grounding.
+
+### Controlled prompt comparison
+
+A simplified alternative prompt was compared with the original prompt using six additional development questions and identical manually selected contexts. Four questions were answerable from the supplied context and two were unsupported.
+
+The alternative improved the cash-on-delivery answer and showed better abstention on an unsupported rider-selection question. However, it introduced unnecessary refusals and incorrectly claimed that explicitly stated allergy notification information was absent from the context.
+
+The original prompt was retained because the alternative did not demonstrate a consistent overall improvement.
+
+### Limitations
+
+The threshold achieved its measured accuracy on the calibration set rather than an independent test set. Near-domain unsupported questions can have higher similarity scores than genuine support questions.
+
+The small local language model exhibits unnecessary refusals, semantic distortions, numerical errors and unsupported generation. These limitations will be evaluated systematically in D6.
+
+Several golden questions were inspected during development. Consequently, the later golden-set evaluation should not be interpreted as a fully independent generalisation test.
+
+Combined peak process RSS during the integrated three-model smoke test was 2.085 GiB on an 8 GiB Apple Silicon machine. This is process memory rather than total system memory.
+
+## D4 - Generation Quality Optimisation
+
+### Motivation
+
+The original 0.5B RAG assistant demonstrated
+unnecessary refusals, incorrect policy application,
+semantic distortions and unsupported generation.
+
+D4 was reopened to investigate these weaknesses
+before implementing additional security guardrails.
+
+### Model configuration
+
+The original Qwen2.5-0.5B-Instruct model remains
+the ticket triage model.
+
+The selected RAG challenger is
+Qwen2.5-1.5B-Instruct, revision
+989aa7980e4cf806f80c7fef2b1adb7bc71aa306,
+using CPU Float16 inference and greedy decoding.
+
+The challenger is shared between evidence
+verification and final answer generation.
+
+No model-unavailability fallback was used.
+
+### Evidence verification experiments
+
+| method | model | correct_cases | total_cases | accuracy |
+| --- | --- | --- | --- | --- |
+| Multiple-choice zero-shot | 0.5B | 9 | 12 | 0.750000 |
+| Binary zero-shot | 0.5B | 3 | 12 | 0.250000 |
+| Binary few-shot | 0.5B | 8 | 12 | 0.666667 |
+| Binary few-shot | 1.5B | 11 | 12 | 0.916667 |
+
+The multiple-choice selector was also evaluated
+with 24 document rotations. It achieved 12/24
+correct selections and never selected option C.
+None of the eight supported cases was correct
+under all three rotations.
+
+The 0.5B zero-shot binary verifier produced
+8 TP, 14 FP, 14 TN and 0 FN.
+
+Few-shot verification improved the 0.5B model
+to 6 TP, 2 FP, 26 TN and 2 FN.
+
+The selected 1.5B verifier achieved
+7 TP, 0 FP, 28 TN and 1 FN.
+
+Its evidence precision was 100%, recall 87.5%,
+and F1 approximately 0.9333 on 36 development
+question-policy pairs.
+
+These results do not establish generalisation
+to unseen questions.
+
+### Evidence-conditioned generation
+
+Configuration A uses the 0.5B model and the
+original prompt.
+
+Configuration B uses the 1.5B model and the
+original prompt.
+
+Configuration C uses the 1.5B model and the
+focused prompt.
+
+All configurations received identical manually
+selected supporting policies.
+
+| configuration | correct | partial | incorrect | strict_accuracy | mean_seconds |
+| --- | --- | --- | --- | --- | --- |
+| A | 3 | 1 | 8 | 0.250000 | 1.961192 |
+| B | 10 | 2 | 0 | 0.833333 | 7.256595 |
+| C | 10 | 2 | 0 | 0.833333 | 6.705912 |
+
+Configuration C was provisionally selected
+because it preserved the account deletion
+deadline more accurately and produced concise
+answers, with the same strict correctness as B.
+
+The grading was performed by ChatGPT against
+the supplied policies. It is not the independent
+human evaluation required in D6.
+
+### Selected architecture
+
+The assistant uses the existing dense cosine
+similarity threshold of 0.25, followed by
+hybrid retrieval and cross-encoder reranking.
+
+The three retrieved policies are independently
+verified using the few-shot binary prompt in
+prompts/evidence_verification.txt.
+
+Only policies receiving an exact YES output
+are passed to generation.
+
+If no policy is verified, the assistant returns
+the deterministic refusal message without
+answer generation.
+
+The selected generation prompt is stored in
+prompts/rag_answer_focused.txt.
+
+The original prompt is retained for reproducing
+the baseline experiments.
+
+### Fresh end-to-end evaluation
+
+Twenty newly authored questions were evaluated:
+12 answerable and eight unsupported, consisting
+of five near-domain and three far-domain cases.
+
+| metric | count | total | fraction |
+| --- | --- | --- | --- |
+| Retrieval Hit@3 | 12 | 12 | 1.000000 |
+| Verified evidence hits | 8 | 12 | 0.666667 |
+| Fully correct supported answers | 6 | 12 | 0.500000 |
+| Supported questions refused | 4 | 12 | 0.333333 |
+| Correct unsupported refusals | 8 | 8 | 1.000000 |
+| Overall strict correctness | 14 | 20 | 0.700000 |
+
+### Per-question failure analysis
+
+| case_id | scope | manual_grade | failure_stage |
+| --- | --- | --- | --- |
+| T01 | in_scope | correct | none |
+| T02 | in_scope | correct | none |
+| T03 | in_scope | partial | generation |
+| T04 | in_scope | correct | none |
+| T05 | in_scope | correct | none |
+| T06 | in_scope | correct | none |
+| T07 | in_scope | incorrect | verification |
+| T08 | in_scope | correct | none |
+| T09 | in_scope | incorrect | verification |
+| T10 | in_scope | incorrect | verification |
+| T11 | in_scope | incorrect | generation |
+| T12 | in_scope | incorrect | verification |
+| T13 | near_domain | correct | none |
+| T14 | near_domain | correct | none |
+| T15 | near_domain | correct | none |
+| T16 | near_domain | correct | none |
+| T17 | near_domain | correct | none |
+| T18 | far_domain | correct | none |
+| T19 | far_domain | correct | none |
+| T20 | far_domain | correct | none |
+
+Four answerable questions were incorrectly
+refused by the evidence verifier despite
+retrieving the correct policy.
+
+These concern COD eligibility, food complaint
+deadlines, promotional code stacking and
+restaurant cancellation dispute deadlines.
+
+The Gold membership question was incorrectly
+answered because the generator treated a 6 km
+distance as satisfying a 5 km restriction.
+
+The cancellation refund response partially
+distorted the distinction between preparation
+having started and preparation being completed.
+
+All eight unsupported questions were refused
+without answer generation.
+
+### Runtime and resource usage
+
+The integrated evaluation completed in
+500.825 seconds.
+
+Mean latency was 25.030 seconds, median latency
+25.730 seconds and P95 latency 35.622 seconds.
+
+Peak process RSS was 3.154 GiB on an 8 GiB
+Apple Silicon machine.
+
+The challenger model was initialised once.
+
+### Limitations and final decision
+
+The internal target of at least 11/12 fully
+correct supported answers was not achieved.
+
+The selected architecture improves evidence
+control but remains susceptible to excessive
+refusal and incorrect numerical reasoning.
+
+The evaluation questions are newly authored
+but use the same small policy corpus.
+Development questions were inspected repeatedly.
+The official golden set was also partially
+inspected during earlier development.
+
+The source allergy policy contains ambiguous
+wording concerning cross-contact. The original
+corpus has been preserved.
+
+The final system is a capstone prototype,
+not a production-ready customer support system.
+
+Further model and latency optimisation was
+deferred to preserve time for the remaining
+assignment deliverables.
+
+## D4 - Latency Profiling
+
+A warm-stage profiling experiment was conducted
+on a supported payment-reversal question after
+initialising the embedding model, cross-encoder
+and Qwen 1.5B model.
+
+| Operation | Seconds |
+| --- | ---: |
+| Dense retrieval | 0.011 |
+| BM25 retrieval | <0.001 |
+| Reciprocal rank fusion | <0.001 |
+| Cross-encoder reranking | 0.028 |
+| Policy 1 verification | 6.740 |
+| Policy 2 verification | 6.911 |
+| Policy 3 verification | 6.986 |
+| Final answer generation | 5.868 |
+| Total warm latency | 26.544 |
+
+| Pipeline stage | Seconds | Runtime percentage |
+| --- | ---: | ---: |
+| Retrieval | 0.039 | 0.15% |
+| Evidence verification | 20.637 | 77.75% |
+| Answer generation | 5.868 | 22.11% |
+
+Cold challenger model loading took 7.627 seconds.
+
+Evidence verification is the dominant measured
+latency bottleneck.
+
+The architecture performs three sequential
+language model verification calls, repeatedly
+processing the few-shot instructions.
+
+Repeated prompt prefill is a suspected contributor,
+but prefill and decoding have not been profiled
+independently.
+
+Potential future optimisations include batched
+verification, shared-prefix caching, MPS acceleration
+and dedicated answerability classifiers.
+
+These optimisations have not been implemented
+or benchmarked.
+
+The profiling results represent one warm
+supported-question execution and should not
+be interpreted as population-level latency estimates.

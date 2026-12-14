@@ -19,8 +19,13 @@ An end-to-end AI and machine learning capstone project that simulates the operat
 | Python | 3.11.18 |
 | NumPy | 2.4.6 |
 | Pandas | 3.1.2 |
+| PyTorch | 2.15.0 |
+| Transformers | 5.27.1 |
+| Sentence Transformers | 6.3.0 |
+| ChromaDB | 1.5.9 |
 | Environment manager | Conda |
 | Operating system | macOS (ARM64) |
+| Hardware | Apple M2, 8 GB unified memory |
 
 ## Environment Setup
 
@@ -111,7 +116,7 @@ text, impossible values and anomalous orders. These are addressed in Part A.
 | Part A | Completed |
 | Part B | Completed |
 | Part C | Completed |
-| Part D | Pending |
+| Part D | In progress — D1-D4 completed; D5-D6 pending |
 | Part E | Pending |
 
 This project uses fictional data and policies for educational purposes and is not an official Zomato product.
@@ -471,3 +476,199 @@ The scripts independently update their respective report sections. Repeated exec
 - Collaborative filtering is limited by rating sparsity and cold-start users.
 - Restaurants without observed ratings are outside the recommendation candidate set.
 - Held-out RMSE evaluates rating prediction error rather than direct ranking quality.
+
+## Part D — Intelligent Customer Support Assistant
+
+### D1 — Support Ticket Triage
+
+Support tickets are classified into six categories using a locally executed Qwen2.5-0.5B-Instruct model.
+
+| Prompting strategy | Accuracy | Invalid output rate |
+|---|---:|---:|
+| Zero-shot | 0.7400 | 0.0000 |
+| Few-shot | 0.9400 | 0.0000 |
+
+Evaluation uses 100 reproducibly sampled tickets. Few-shot examples are excluded from the evaluation set by exact ticket text.
+
+The few-shot prompt is selected for ticket triage.
+
+### D2 — Policy Knowledge Base
+
+The synthetic help centre contains 18 policy documents.
+
+- Recursive character splitting with a 300-character limit.
+- All 18 policies remain intact.
+- Normalised 384-dimensional MiniLM embeddings.
+- Persistent ChromaDB collection with cosine similarity.
+- Policy-category metadata and filtered retrieval.
+- Reproducible index construction.
+
+### D3 — Retrieval Evaluation
+
+Four retrieval strategies are evaluated using the supplied 16-question golden set.
+
+| Retrieval strategy | Hit@3 | MRR |
+|---|---:|---:|
+| Dense | 0.8125 | 0.810417 |
+| BM25 | 0.7500 | 0.622396 |
+| Hybrid RRF | 0.8750 | 0.743229 |
+| Cross-encoder reranked hybrid | 0.8750 | 0.861979 |
+
+The reranked hybrid retriever is selected based on Hit@3 and MRR.
+
+### D4 — Grounded Answer Generation
+
+The dense cosine similarity threshold is calibrated using 16 supported questions and eight unsupported questions.
+
+| Metric | Result |
+|---|---:|
+| Selected similarity threshold | 0.25 |
+| Supported questions passing threshold | 16/16 |
+| Unsupported questions rejected by threshold | 5/8 |
+| Combined threshold decision accuracy | 87.50% |
+
+Threshold decision accuracy is not factual answer accuracy.
+
+The selected D4 architecture adds an evidence verification stage before answer generation.
+
+Pipeline:
+
+1. Dense cosine similarity threshold.
+2. Dense and BM25 retrieval.
+3. Reciprocal rank fusion.
+4. Cross-encoder reranking.
+5. Independent verification of the top three policies.
+6. Generation using verified policy context only.
+7. Deterministic refusal when no supporting evidence is accepted.
+
+### Local Language Models
+
+| Task | Model | Device | Precision |
+|---|---|---|---|
+| Ticket triage | Qwen2.5-0.5B-Instruct | CPU | Float32 |
+| Evidence verification | Qwen2.5-1.5B-Instruct | CPU | Float16 |
+| Grounded answer generation | Qwen2.5-1.5B-Instruct | CPU | Float16 |
+
+Model revisions are pinned in the application code. The embedding model and cross-encoder revisions are also pinned.
+
+Models are downloaded and cached on first use. Subsequent execution can run offline when the required model files are cached.
+
+No paid LLM API is required.
+
+No model-unavailability fallback was used in the reported experiments.
+
+### Generation Quality Optimisation
+
+Several evidence-selection and generation configurations were experimentally compared.
+
+The selected few-shot evidence verifier achieved 100% precision and 87.5% recall on 36 development question-policy pairs.
+
+With manually supplied correct policies, the selected generation configuration achieved 10/12 fully correct answers, two partial answers and no outright incorrect answers.
+
+These development results do not establish generalisation to unseen questions.
+
+### End-to-End D4 Evaluation
+
+A separate 20-question evaluation contains 12 supported and eight unsupported questions.
+
+| Metric | Result |
+|---|---:|
+| Supported-question retrieval Hit@3 | 12/12 |
+| Correct evidence verified | 8/12 |
+| Fully correct supported answers | 6/12 |
+| Partially correct supported answers | 1/12 |
+| Unnecessary supported-question refusals | 4/12 |
+| Incorrect supported answers | 1/12 |
+| Correct unsupported-question refusals | 8/8 |
+| Overall strict correctness | 70.00% |
+| Mean latency | 25.030 seconds |
+| P95 latency | 35.622 seconds |
+| Peak process RSS | 3.154 GiB |
+
+Factual grades were assigned by ChatGPT against the source policies. They are not the independent human evaluation required for D6.
+
+The stricter internal answer-quality targets were not fully achieved.
+
+### Performance Profiling
+
+A warm profiling run identified evidence verification as the dominant latency bottleneck.
+
+| Stage | Seconds | Runtime share |
+|---|---:|---:|
+| Retrieval | 0.039 | 0.15% |
+| Evidence verification | 20.637 | 77.75% |
+| Final answer generation | 5.868 | 22.11% |
+| Total | 26.544 | 100% |
+
+This is a single-question profiling measurement.
+
+Sequential LLM verification repeatedly processes the few-shot prompt. Batched inference, shared-prefix caching and hardware acceleration remain potential future optimisation opportunities.
+
+### Reproduce D1-D4
+
+Run from the repository root after installing the pinned dependencies and generating the required datasets.
+
+```bash
+python -m scripts.partD_triage
+python -m scripts.partD_build_index
+python -m scripts.partD_retrieval
+python -m scripts.partD_threshold
+```
+
+Reproduce the selected evidence verification comparison:
+
+```bash
+python -m scripts.partD_grounding_experiment --model baseline
+python -m scripts.partD_grounding_experiment --model challenger
+```
+
+Reproduce the controlled generation comparison:
+
+```bash
+python -m scripts.partD_generation_experiment --configuration A
+python -m scripts.partD_generation_experiment --configuration B
+python -m scripts.partD_generation_experiment --configuration C
+```
+
+Reproduce the integrated assistant evaluation:
+
+```bash
+python -m scripts.partD_end_to_end
+```
+
+The optimisation report script records the manual grades assigned to the original experimental outputs. Review those grades before applying them to materially different regenerated answers.
+
+```bash
+python -m scripts.partD_optimization_report
+```
+
+Runtime measurements may vary between executions.
+
+### Implementation Modules
+
+| File | Responsibility |
+|---|---|
+| `app/llm.py` | Pinned model loading and deterministic generation |
+| `app/triage.py` | Ticket classification and output validation |
+| `app/retrieval.py` | Embeddings, ChromaDB, BM25, RRF and reranking |
+| `app/grounding.py` | Evidence verification |
+| `app/assistant.py` | Threshold guardrail and grounded answer orchestration |
+| `prompts/` | Version-controlled prompting configurations |
+| `models/rag_threshold.json` | Calibrated dense similarity threshold |
+
+### Part D Report
+
+[View the support assistant report](reports/partD_support_assistant.md)
+
+### Limitations
+
+- The application uses fictional policies and synthetic data.
+- Evidence verification can incorrectly reject supporting policies.
+- Correct evidence does not guarantee correct numerical reasoning.
+- Policy conditions may be distorted or incompletely reproduced.
+- Development benchmarks are small and repeatedly inspected.
+- The allergy policy contains ambiguous source wording.
+- Sequential CPU inference introduces substantial response latency.
+- The dependency snapshot was tested on macOS ARM64; cross-platform installation has not been verified.
+- This is a capstone prototype, not a production-ready assistant.
+- D5 security guardrails and D6 formal evaluation remain pending.
