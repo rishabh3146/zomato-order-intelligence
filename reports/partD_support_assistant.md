@@ -645,3 +645,173 @@ or benchmarked.
 The profiling results represent one warm
 supported-question execution and should not
 be interpreted as population-level latency estimates.
+
+## D4 - Inference and Evidence Verification Optimisation
+
+### Final architecture
+
+- Qwen2.5-1.5B-Instruct with pinned model revision.
+- FP16 inference with configurable CPU and Apple MPS support.
+- Automatic device selection by default.
+- Existing dense similarity threshold of 0.25.
+- Dense and BM25 retrieval with reciprocal rank fusion.
+- Cross-encoder reranking of candidate policies.
+- Joint evidence selection with independent verification fallback.
+- Original focused generation prompt retained.
+- Deterministic refusal when no sufficient evidence is available.
+- No additional dependencies.
+
+### Hardware acceleration
+
+CPU profiling identified evidence verification as the primary
+latency bottleneck. Approximately 98.86% of the measured CPU
+verification inference time was spent in prompt prefill.
+
+MPS benchmarking demonstrated approximately 11.41x faster
+verification and 4.44x faster representative answer generation.
+
+Batched verification was investigated but not selected because
+its additional speedup over sequential MPS verification was modest.
+
+### Evidence verification experiments
+
+All final verification comparisons used production-formatted
+policy text, including document identifiers.
+
+| Configuration | Expected policy recall | Exact selection | Unsupported rejection | Mean seconds |
+|---|---:|---:|---:|---:|
+| V0 Original | 8/12 | 8/12 | 6/6 | 1.6330 |
+| V1 Independent | 12/12 | 7/12 | 6/6 | 0.9617 |
+| V4 Joint | 12/12 | 12/12 | 6/6 | 0.4182 |
+| V5 Hybrid | 12/12 | 12/12 | 6/6 | 0.7320 |
+
+Hybrid latency in this component experiment was estimated
+from measured joint and fallback inference times.
+
+### Candidate position robustness
+
+| Configuration | Expected policy recall | Exact selection | Unsupported rejection | Robust cases |
+|---|---:|---:|---:|---:|
+| V1 Independent | 36/36 | 21/36 | 18/18 | 12/12 |
+| V4 Joint | 31/36 | 31/36 | 18/18 | 9/12 |
+| V5 Hybrid | 36/36 | 35/36 | 18/18 | 12/12 |
+
+V5 was selected because its fallback recovered all five
+expected-policy misses observed under candidate rotation.
+
+One additional non-reference policy was accepted during fallback.
+Reference document labels are not exhaustive relevance annotations.
+
+The original verifier reproduced all 18 applicable historical
+evidence-selection results when executed on MPS using the
+production policy representation.
+
+### Integrated evaluation
+
+The final pipeline was evaluated on the same 20 development
+questions used for the historical baseline.
+
+| Metric | Historical CPU baseline | Optimised MPS pipeline |
+|---|---:|---:|
+| Mean latency (seconds) | 25.030 | 1.5637 |
+| Median latency (seconds) | 25.730 | 1.5705 |
+| P95 latency (seconds) | 35.622 | 2.4642 |
+| Expected policy recall | 8/12 | 12/12 |
+| Fully correct supported answers | 6/12 | 9/12 |
+| Supported false refusals | 4/12 | 0/12 |
+| Correct unsupported refusals | 8/8 | 8/8 |
+| Overall strict correctness | 14/20 | 17/20 |
+
+The combined hardware and verification optimisation achieved
+approximately 16.01x speedup and 93.75% lower reported mean latency.
+
+The optimised evaluation explicitly excluded model initialisation
+and pipeline warmup. Timing comparisons with the historical
+baseline should therefore be interpreted with this qualification.
+
+### Generation quality experiments
+
+All four generation strategies received identical verified contexts
+for the 12 supported development questions.
+
+| Strategy | Fully correct | Strict accuracy | Mean generation seconds |
+|---|---:|---:|---:|
+| G0 Original focused prompt | 9/12 | 75.00% | 1.3797 |
+| G1 Condition-aware | 9/12 | 75.00% | 1.6514 |
+| G2 Structured assessment | 7/12 | 58.33% | 5.0606 |
+| G3 Extractive-first | 7/12 | 58.33% | 2.1661 |
+
+G0 was retained because alternative prompts introduced regressions
+without improving strict answer accuracy.
+
+An additional LLM answer validator was evaluated on 36 candidate
+answers. It detected none of the 11 manually identified incorrect
+answers and retained 24 of 25 correct answers.
+
+The validator was rejected.
+
+### Remaining generation failures
+
+- T03: Distorts preparation having started into preparation completed.
+- T09: Incorrectly treats three hours as within a two-hour deadline.
+- T11: Incorrectly treats a six-kilometre distance as satisfying
+  a five-kilometre eligibility restriction.
+
+These are generation errors rather than evidence retrieval failures.
+
+The internal supported-answer accuracy target of at least 80%
+was not achieved. Strict accuracy improved from 50% to 75%.
+
+### Resource usage
+
+- Hardware: Apple Silicon M2, 8 GiB unified memory.
+- Model initialisation: 18.3851 seconds.
+- Pipeline warmup: 12.7194 seconds.
+- Maximum measured warm request latency: 2.6053 seconds.
+- MPS tensor allocation: 2.899 GiB.
+- Observed MPS driver allocation: 3.106 GiB.
+- System swap before evaluation: 2703.25 MB.
+- System swap after evaluation: 4818.00 MB.
+
+Memory allocations are snapshots rather than peak measurements.
+Concurrent and sustained-load performance were not established.
+
+### Configuration and reproducibility
+
+ZOMATO_LLM_DEVICE supports auto, cpu and mps.
+ZOMATO_VERIFIER supports original and hybrid.
+
+Defaults are auto and hybrid respectively.
+
+The historical architecture remains available by explicitly
+selecting CPU inference and the original verifier.
+
+The original baseline reports have been preserved.
+
+The consolidated experimental results are stored in
+reports/partD_optimization_results.csv, containing 104 records
+from four evaluation experiments.
+
+The experimental results preserve observed outputs but do not
+constitute a complete automated replay of every exploratory
+benchmark.
+
+### Final limitations
+
+The evaluation repeatedly used a small development dataset.
+The candidate rotations are not independent questions.
+Answer-quality grades were assigned by ChatGPT and are not
+independent human evaluation.
+
+The joint verifier can still accept a confidently incorrect
+selection. Single-policy selection may be insufficient for
+questions requiring multiple policies.
+
+The model remains susceptible to numerical reasoning errors,
+semantic distortion and unsupported factual statements.
+
+The assistant is a capstone prototype rather than a
+production-ready customer support system.
+
+Further exploratory D4 optimisation was stopped to prioritise
+the remaining mandatory assignment requirements.

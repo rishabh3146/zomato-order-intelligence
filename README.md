@@ -537,7 +537,7 @@ Pipeline:
 2. Dense and BM25 retrieval.
 3. Reciprocal rank fusion.
 4. Cross-encoder reranking.
-5. Independent verification of the top three policies.
+5. Joint evidence selection with independent verification fallback.
 6. Generation using verified policy context only.
 7. Deterministic refusal when no supporting evidence is accepted.
 
@@ -546,8 +546,8 @@ Pipeline:
 | Task | Model | Device | Precision |
 |---|---|---|---|
 | Ticket triage | Qwen2.5-0.5B-Instruct | CPU | Float32 |
-| Evidence verification | Qwen2.5-1.5B-Instruct | CPU | Float16 |
-| Grounded answer generation | Qwen2.5-1.5B-Instruct | CPU | Float16 |
+| Evidence verification | Qwen2.5-1.5B-Instruct | CPU/MPS | Float16 |
+| Grounded answer generation | Qwen2.5-1.5B-Instruct | CPU/MPS | Float16 |
 
 Model revisions are pinned in the application code. The embedding model and cross-encoder revisions are also pinned.
 
@@ -561,7 +561,7 @@ No model-unavailability fallback was used in the reported experiments.
 
 Several evidence-selection and generation configurations were experimentally compared.
 
-The selected few-shot evidence verifier achieved 100% precision and 87.5% recall on 36 development question-policy pairs.
+The historical few-shot evidence verifier achieved 100% precision and 87.5% recall on 36 development question-policy pairs.
 
 With manually supplied correct policies, the selected generation configuration achieved 10/12 fully correct answers, two partial answers and no outright incorrect answers.
 
@@ -569,25 +569,40 @@ These development results do not establish generalisation to unseen questions.
 
 ### End-to-End D4 Evaluation
 
-A separate 20-question evaluation contains 12 supported and eight unsupported questions.
+The same 20 development questions were used to compare the
+historical CPU pipeline and the optimised MPS pipeline.
 
-| Metric | Result |
-|---|---:|
-| Supported-question retrieval Hit@3 | 12/12 |
-| Correct evidence verified | 8/12 |
-| Fully correct supported answers | 6/12 |
-| Partially correct supported answers | 1/12 |
-| Unnecessary supported-question refusals | 4/12 |
-| Incorrect supported answers | 1/12 |
-| Correct unsupported-question refusals | 8/8 |
-| Overall strict correctness | 70.00% |
-| Mean latency | 25.030 seconds |
-| P95 latency | 35.622 seconds |
-| Peak process RSS | 3.154 GiB |
+| Metric | Historical baseline | Optimised pipeline |
+|---|---:|---:|
+| Supported-question retrieval Hit@3 | 12/12 | 12/12 |
+| Correct evidence verified | 8/12 | 12/12 |
+| Fully correct supported answers | 6/12 | 9/12 |
+| Unnecessary supported-question refusals | 4/12 | 0/12 |
+| Correct unsupported-question refusals | 8/8 | 8/8 |
+| Overall strict correctness | 70.00% | 85.00% |
+| Mean latency | 25.030 s | 1.5637 s |
+| Median latency | 25.730 s | 1.5705 s |
+| P95 latency | 35.622 s | 2.4642 s |
 
-Factual grades were assigned by ChatGPT against the source policies. They are not the independent human evaluation required for D6.
+The combined optimisation achieved approximately 16.01x
+speedup and 93.75% lower reported mean latency.
 
-The stricter internal answer-quality targets were not fully achieved.
+The optimised timings exclude model initialisation and pipeline
+warmup. Model initialisation took 18.3851 seconds and pipeline
+warmup took 12.7194 seconds.
+
+Observed MPS driver allocation was 3.106 GiB. This is an
+allocation snapshot, not peak process memory.
+
+Alternative generation prompts and an LLM answer validator
+were evaluated but rejected. The original focused generation
+prompt remains selected.
+
+Factual grades were assigned by ChatGPT against the source
+policies. They are not independent human evaluation.
+
+The internal supported-answer accuracy target of at least 80%
+was not achieved. Strict supported-answer accuracy reached 75%.
 
 ### Performance Profiling
 
@@ -602,7 +617,10 @@ A warm profiling run identified evidence verification as the dominant latency bo
 
 This is a single-question profiling measurement.
 
-Sequential LLM verification repeatedly processes the few-shot prompt. Batched inference, shared-prefix caching and hardware acceleration remain potential future optimisation opportunities.
+Historical CPU profiling identified repeated prompt
+processing as the primary bottleneck. Hardware acceleration
+and hybrid evidence verification were subsequently implemented.
+Batched inference was evaluated but not selected.
 
 ### Reproduce D1-D4
 
@@ -630,17 +648,40 @@ python -m scripts.partD_generation_experiment --configuration B
 python -m scripts.partD_generation_experiment --configuration C
 ```
 
-Reproduce the integrated assistant evaluation:
+### Runtime Configuration
+
+| Environment variable | Options | Default |
+|---|---|---|
+| ZOMATO_LLM_DEVICE | auto, cpu, mps | auto |
+| ZOMATO_VERIFIER | original, hybrid | hybrid |
+
+Automatic device selection uses Apple MPS when available,
+otherwise CPU. Runtime GPU failures are not silently recovered.
+
+Reproduce the historical integrated evaluation:
 
 ```bash
-python -m scripts.partD_end_to_end
+ZOMATO_LLM_DEVICE=cpu ZOMATO_VERIFIER=original python -m scripts.partD_end_to_end
 ```
 
-The optimisation report script records the manual grades assigned to the original experimental outputs. Review those grades before applying them to materially different regenerated answers.
+The historical evaluation and optimisation report scripts
+write to the original result paths. Preserve existing results
+before rerunning them.
 
-```bash
-python -m scripts.partD_optimization_report
-```
+The historical optimisation report script contains manual grades
+specific to the original outputs. Do not apply these grades
+automatically to materially different generated answers.
+
+The final optimised assistant uses the default auto/hybrid
+configuration.
+
+Measured optimisation outputs are preserved in
+[the consolidated optimisation results](reports/partD_optimization_results.csv).
+
+The consolidated file contains 104 records from four experiments.
+Detailed experimental findings are documented in the Part D report.
+A complete automated replay of all exploratory benchmarks is not
+currently provided.
 
 Runtime measurements may vary between executions.
 
@@ -668,7 +709,9 @@ Runtime measurements may vary between executions.
 - Policy conditions may be distorted or incompletely reproduced.
 - Development benchmarks are small and repeatedly inspected.
 - The allergy policy contains ambiguous source wording.
-- Sequential CPU inference introduces substantial response latency.
+- CPU inference remains slower than Apple MPS inference.
+- MPS inference introduces substantial unified-memory and swap usage.
+- Joint evidence selection may miss questions requiring multiple policies.
 - The dependency snapshot was tested on macOS ARM64; cross-platform installation has not been verified.
 - This is a capstone prototype, not a production-ready assistant.
 - D5 security guardrails and D6 formal evaluation remain pending.
