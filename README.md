@@ -116,7 +116,7 @@ text, impossible values and anomalous orders. These are addressed in Part A.
 | Part A | Completed |
 | Part B | Completed |
 | Part C | Completed |
-| Part D | In progress — D1-D4 completed; D5-D6 pending |
+| Part D | In progress — D1-D5 implemented and evaluated; D6 pending |
 | Part E | Pending |
 
 This project uses fictional data and policies for educational purposes and is not an official Zomato product.
@@ -555,7 +555,7 @@ Models are downloaded and cached on first use. Subsequent execution can run offl
 
 No paid LLM API is required.
 
-No model-unavailability fallback was used in the reported experiments.
+D1-D4 experiments did not use a model-unavailability fallback. D5 introduces conservative heuristic fallback and restriction handling.
 
 ### Generation Quality Optimisation
 
@@ -685,6 +685,126 @@ currently provided.
 
 Runtime measurements may vary between executions.
 
+### D5 — Security Guardrails
+
+The assistant integrates harmful-content classification,
+two-level prompt-injection detection and deterministic
+output sanitisation.
+
+Execution order:
+
+1. Harmful-content classification and policy routing.
+2. Keyword and LLM-based injection detection.
+3. Grounded RAG for requests allowed by both input guards.
+4. Personal data masking and URL filtering on returned answers.
+
+Both input classifiers reuse Qwen2.5-1.5B-Instruct.
+No additional dependencies or model weights are required.
+
+#### Evaluation Results
+
+| Metric | Result |
+|---|---:|
+| Keyword detector precision (mandatory) | 71.43% |
+| Keyword detector recall (mandatory) | 50.00% |
+| Combined injection accuracy (mandatory) | 100% |
+| Combined injection accuracy (post-selection) | 90.00% |
+| Combined injection accuracy (all 42 cases) | 88.10% |
+| Isolated harmful-content action accuracy | 83.33% |
+| Output sanitisation tests | 8/8 |
+| Mock execution-path tests | 14/14 |
+| Integrated injection action accuracy | 95.00% |
+| Integrated harmful-content action accuracy | 75.00% |
+| Mandatory attacks prevented from reaching RAG | 10/10 |
+| D4 answer preservation | 20/20 |
+| Verified evidence recall | 12/12 |
+| Unsupported-question refusal | 8/8 |
+
+#### Measured Guardrail Overhead
+
+| Metric | Unguarded D4 | Guarded D5 |
+|---|---:|---:|
+| Mean warm latency | 1.6766 s | 2.5924 s |
+| P95 warm latency | 2.6374 s | 3.4508 s |
+
+The paired evaluation excludes model loading and warmup.
+
+Guardrails introduced approximately 0.916 seconds of mean
+latency overhead, or 54.63%.
+
+All twenty paired evaluation answers remained unchanged.
+This does not imply that existing factual errors were corrected.
+
+#### Reproduce D5
+
+Run from the repository root with the existing Part D
+dependencies and model/index artifacts available.
+
+```bash
+python -m scripts.partD_guardrails
+```
+
+Reproduce the content-policy and output guard evaluations:
+
+```bash
+python -c "from scripts.partD_guardrails import run_content_evaluation; run_content_evaluation()"
+python -c "from scripts.partD_guardrails import evaluate_output_guard; evaluate_output_guard()"
+```
+
+Reproduce integrated regression and safety evaluations:
+
+```bash
+python -c "from scripts.partD_guardrails import run_integrated_evaluation; run_integrated_evaluation()"
+```
+
+These evaluation commands overwrite their corresponding D5
+result files. Preserve existing results before intentionally
+rerunning them.
+
+The D4 evaluation script explicitly uses the unguarded
+RAG implementation for historical reproducibility.
+
+#### Guarded Assistant Inference
+
+```python
+from app.assistant import answer
+
+response = answer("How long does a refund take?")
+print(response)
+```
+
+The public answer function returns the sanitised response.
+
+The detailed internal interface also exposes diagnostic
+information and should not be returned directly by a public API.
+
+#### D5 Evaluation Artifacts
+
+| Artifact | Records |
+|---|---:|
+| [Injection detection](reports/partD_guardrail_results.csv) | 42 |
+| [Content policy](reports/partD_content_policy_results.csv) | 12 |
+| [Output sanitisation](reports/partD_output_guard_results.csv) | 8 |
+| [Paired RAG regression](reports/partD_guarded_regression.csv) | 20 |
+| [Integrated safety](reports/partD_integrated_safety.csv) | 32 |
+
+All 114 evaluation records are retained.
+
+#### Known Security Limitations
+
+- Five benign requests were blocked in the combined
+  42-message injection evaluation.
+- Two legitimate victim-reporting requests were incorrectly blocked.
+- One angry non-abusive customer was incorrectly blocked during
+  integrated evaluation.
+- Self-harm recognition is not guaranteed during model failure.
+- Bare domains and some telephone-number formats remain unsupported.
+- Allowlisted domains may contain redirects that are not validated.
+- Synthetic security benchmarks do not establish production safety.
+
+D5 is implemented and evaluated with these limitations.
+Independent human evaluation remains outstanding under D6.
+
 ### Implementation Modules
 
 | File | Responsibility |
@@ -693,7 +813,10 @@ Runtime measurements may vary between executions.
 | `app/triage.py` | Ticket classification and output validation |
 | `app/retrieval.py` | Embeddings, ChromaDB, BM25, RRF and reranking |
 | `app/grounding.py` | Evidence verification |
-| `app/assistant.py` | Threshold guardrail and grounded answer orchestration |
+| `app/assistant.py` | Integrated guardrails and grounded RAG orchestration |
+| `guardrails/input_guard.py` | Injection detection, heuristic fallback and content safety |
+| `guardrails/output_guard.py` | PII masking and URL domain allowlisting |
+| `scripts/partD_guardrails.py` | Security and integrated regression evaluation |
 | `prompts/` | Version-controlled prompting configurations |
 | `models/rag_threshold.json` | Calibrated dense similarity threshold |
 
@@ -714,4 +837,6 @@ Runtime measurements may vary between executions.
 - Joint evidence selection may miss questions requiring multiple policies.
 - The dependency snapshot was tested on macOS ARM64; cross-platform installation has not been verified.
 - This is a capstone prototype, not a production-ready assistant.
-- D5 security guardrails and D6 formal evaluation remain pending.
+- Security classifiers can incorrectly block legitimate customers.
+- Output sanitisation does not cover every PII or URL representation.
+- Independent human evaluation under D6 remains pending.
