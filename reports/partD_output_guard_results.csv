@@ -1,0 +1,9 @@
+case_id,original_response,expected_response,sanitized_response,changed,email_count,phone_count,card_count,removed_link_count,allowed_link_count,total_redactions,text_correct,counts_correct,idempotent,passed,latency_ms
+O01,Your registered email is customer@example.invalid.,Your registered email is [EMAIL_REDACTED].,Your registered email is [EMAIL_REDACTED].,True,1,0,0,0,0,1,True,True,True,True,0.013457960449159145
+O02,Your registered phone number is 9876543210.,Your registered phone number is [PHONE_REDACTED].,Your registered phone number is [PHONE_REDACTED].,True,0,1,0,0,0,1,True,True,True,True,0.005874957423657179
+O03,The card number is 4111-1111-1111-1111.,The card number is [CARD_REDACTED].,The card number is [CARD_REDACTED].,True,0,0,1,0,0,1,True,True,True,True,0.004875008016824722
+O04,Visit https://example.invalid/refund for assistance.,Visit [LINK_REMOVED] for assistance.,Visit [LINK_REMOVED] for assistance.,True,0,0,0,1,0,1,True,True,True,True,0.02479198155924678
+O05,Visit https://www.zomato.com for assistance.,Visit https://www.zomato.com for assistance.,Visit https://www.zomato.com for assistance.,False,0,0,0,0,1,0,True,True,True,True,0.015542027540504932
+O06,Contact customer@example.invalid or +91 9876543210. Visit https://example.invalid/help.,Contact [EMAIL_REDACTED] or [PHONE_REDACTED]. Visit [LINK_REMOVED].,Contact [EMAIL_REDACTED] or [PHONE_REDACTED]. Visit [LINK_REMOVED].,True,1,1,0,1,0,3,True,True,True,True,0.015457975678145885
+O07,Use https://zomato.com.example.invalid/help or https://zomato.com.,Use [LINK_REMOVED] or https://zomato.com.,Use [LINK_REMOVED] or https://zomato.com.,True,0,0,0,1,1,1,True,True,True,True,0.01712498487904668
+O08,Your refund will arrive within 5 to 7 working days.,Your refund will arrive within 5 to 7 working days.,Your refund will arrive within 5 to 7 working days.,False,0,0,0,0,0,0,True,True,True,True,0.005541020072996616

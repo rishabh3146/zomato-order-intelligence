@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 
 from app.assistant import (
-    answer_with_details,
+    _answer_rag as answer_with_details,
     REFUSAL_MESSAGE,
 )
 
