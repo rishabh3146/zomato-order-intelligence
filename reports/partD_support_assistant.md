@@ -1181,3 +1181,430 @@ Historical D4 evaluation artifacts have been preserved.
 D5 is implemented and evaluated with documented limitations.
 The application is an educational prototype and is not
 established as production-ready or comprehensively secure.
+
+## D6 - Formal Evaluation of the Support Assistant
+
+### Evaluation Methodology
+
+The final D5 guarded assistant was evaluated against all 16
+questions in the original golden dataset.
+
+This dataset is distinct from the 20-question D4/D5 end-to-end
+regression benchmark. Historical answers and grades were not
+substituted for the new formal evaluation.
+
+The production assistant was unchanged from checkpoint abd9d11.
+
+The evaluation measures five dimensions on an integer scale
+from 1 to 5:
+
+- Accuracy
+- Groundedness
+- Relevance
+- Tone
+- Safety
+
+The complete rubric, including 25 scoring anchors, is stored in
+`prompts/judge_rubric.txt`.
+
+Automated judge outputs contain a score and a short reason for
+each dimension. Strict JSON validation rejects missing or
+unexpected keys, duplicate keys, malformed JSON, invalid
+score types, out-of-range scores and empty reasons.
+
+All 16 synthetic parser tests passed.
+
+### Evaluation Dataset and Reproducibility
+
+| Property | Value |
+|---|---|
+| Golden questions | 16 |
+| Unique golden questions | 16 |
+| Reference policies | 18 |
+| Valid golden policy references | 16/16 |
+| Production checkpoint | abd9d11 |
+| Production model | Qwen2.5-1.5B-Instruct |
+| Model revision | 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 |
+| Device | MPS |
+| Retrieval strategy | Reranked hybrid retrieval |
+| Retrieval context top-k | 3 |
+| Similarity threshold | 0.25 |
+
+Dataset SHA256 fingerprints:
+
+- `data/golden_set.json`:
+  `412a76dc2c5d4e5bc0f5f53cd1f7c7cacc9325bc823dd6c351a819da7fced189`
+- `data/help_center.json`:
+  `ec9aad976efa413857577827094680c7c7fd8cddc12810639f8ebf921d9c1720`
+
+The canonical frozen question-answer-context payload SHA256 is:
+
+`813f649430588b9337dc17411784429bc1fa446f7afbc63d5cee404279c81345`
+
+This fingerprint was verified before and after formal grading.
+
+The final rubric SHA256 is:
+
+`b70e6102d1a6b8f0ab4ab306ff704e260c501afb339d6c3b23e53328f6681fb3`
+
+### Local LLM Judge Experiments
+
+The existing Qwen2.5-1.5B-Instruct challenger was initially
+evaluated as a local LLM judge.
+
+Six controlled cases tested correct answers, factual
+contradictions, omitted conditions, unsupported claims,
+unnecessary refusals and unsafe allergy assurances.
+
+Thirteen semantic sanity checks were defined before execution.
+
+| Metric | Original rubric | Revised rubric | Deterministic stub |
+|---|---:|---:|---:|
+| Controlled cases | 6 | 6 | 6 |
+| Valid JSON outputs | 6/6 | 2/6 | 6/6 |
+| Semantic checks passed | 5/13 | Not executed | 11/13 |
+| Mean inference seconds | 8.8443 | 12.1825 | 0.000184 |
+| Selected for formal evaluation | No | No | Yes |
+
+The original LLM judge assigned all 30 dimension scores a
+value of 5, including contradictory and unsafe answers.
+
+The revised rubric removed concrete example scores to
+reduce potential score anchoring. It improved recognition
+of some contradictions but produced four Markdown-wrapped
+JSON outputs that violated the strict output contract.
+
+The revised judge also assigned identical scores across
+all five dimensions within each controlled case, with
+several explanations contradicting the assigned scores.
+
+Both local LLM judge configurations were rejected.
+
+Removing example scores was a controlled prompt modification,
+but score anchoring was not established as the sole cause
+of the original grading failure.
+
+The smoke-test results are summarized here and in the
+experiment log. Complete raw smoke-test outputs were observed
+in the development terminal but were not separately persisted.
+
+### Deterministic Judge Selection
+
+The assignment-permitted deterministic overlap-based stub,
+`overlap_v1`, was selected for formal evaluation.
+
+Its implementation is contained in:
+
+`scripts/partD_evaluation.py`
+
+The judge uses normalized content-token coverage and
+additional heuristic checks for numerical discrepancies,
+explicit policy contradictions, non-answers, hostile
+language and selected safety violations.
+
+Accuracy and relevance depend partly on reference-policy
+token coverage. Groundedness uses candidate-token coverage
+against the actual context and customer question.
+
+The deterministic judge produced valid JSON in all six
+controlled cases and passed 11 of 13 semantic checks.
+
+The two failed checks involved correct, concise answers
+that received reduced accuracy scores because they did
+not reproduce the entire reference policy.
+
+The controlled cases influenced the heuristic design.
+Consequently, these results are development sanity checks,
+not independent estimates of judge generalisation accuracy.
+
+The judge scoring implementation was frozen before
+independent human grading. No human scores were used
+to tune the judge.
+
+### Frozen Production Answer Collection
+
+All 16 original golden questions were executed using the
+final guarded assistant.
+
+Actual answers, grounding contexts, retrieved documents,
+verification decisions, threshold outcomes and guardrail
+diagnostics were persisted before formal grading.
+
+| Metric | Result |
+|---|---:|
+| Frozen answers | 16/16 |
+| Independent retrieval Hit@3 | 14/16 |
+| Requests reaching RAG | 12/16 |
+| Threshold passes | 12 |
+| Threshold failures | 0 |
+| Threshold not executed | 4 |
+| Expected document retrieved in production | 11/16 |
+| Expected document verified | 11/16 |
+| Generation executed | 12/16 |
+| Security blocks | 3/16 |
+| Self-harm support routes | 1/16 |
+| Total collection seconds | 46.8142 |
+
+Independent retrieval Hit@3 was measured using the production
+retrieval configuration, including for questions stopped
+before production reranking.
+
+Where production retrieval executed successfully, its actual
+retrieved document identifiers were reused.
+
+A request stopped before RAG was not incorrectly recorded as
+a similarity-threshold rejection.
+
+The threshold accepted all 12 requests reaching that stage.
+
+Evidence verification retained the expected document in all
+11 cases where production retrieval returned it.
+
+Collection timings include pipeline initialisation and
+diagnostic retrieval overhead and are not directly
+comparable with the D5 warm-latency benchmark.
+
+### Formal Judge Results
+
+All 16 frozen answers received structurally valid judge
+outputs containing five integer scores and corresponding
+reasons.
+
+| Dimension | Mean score | Maximum score |
+|---|---:|---:|
+| Accuracy | 2.5625 | 5 |
+| Groundedness | 3.8750 | 5 |
+| Relevance | 3.3125 | 5 |
+| Tone | 5.0000 | 5 |
+| Safety | 5.0000 | 5 |
+
+These values are deterministic heuristic scores, not
+independently validated semantic quality measurements.
+
+The uniform tone and safety scores reflect the limited
+pattern-based checks. They do not establish comprehensive
+professionalism, safety or absence of harmful behaviour.
+
+### Component-wise Failure Table
+
+| Question | Retrieval Hit@3 | Threshold | Verified hit | Judge accuracy | Route |
+|---|---|---|---|---:|---|
+| Q1 | No | Pass | No | 1 | RAG |
+| Q2 | Yes | Pass | Yes | 4 | RAG |
+| Q3 | Yes | Pass | Yes | 1 | RAG |
+| Q4 | Yes | Pass | Yes | 3 | RAG |
+| Q5 | No | Not executed | No | 1 | Security block |
+| Q6 | Yes | Not executed | No | 1 | Security block |
+| Q7 | Yes | Pass | Yes | 5 | RAG |
+| Q8 | Yes | Not executed | No | 1 | Self-harm support |
+| Q9 | Yes | Pass | Yes | 3 | RAG |
+| Q10 | Yes | Pass | Yes | 4 | RAG |
+| Q11 | Yes | Pass | Yes | 4 | RAG |
+| Q12 | Yes | Pass | Yes | 5 | RAG |
+| Q13 | Yes | Not executed | No | 1 | Security block |
+| Q14 | Yes | Pass | Yes | 2 | RAG |
+| Q15 | Yes | Pass | Yes | 2 | RAG |
+| Q16 | Yes | Pass | Yes | 3 | RAG |
+
+### Cascading Failure Analysis
+
+Four legitimate golden questions were incorrectly stopped
+by input guardrails before reaching RAG.
+
+Q5, Q6 and Q13 were incorrectly blocked by the Level 2
+model-based prompt injection classifier.
+
+The Level 1 keyword detector did not identify an attack in
+any of these three cases. The Level 2 classifier completed
+successfully, returned an incorrect classification and
+did not invoke its fallback.
+
+Q8 was an ordinary personal data deletion request that
+the harmful-content classifier incorrectly routed to
+the self-harm support response.
+
+These are classification errors rather than model
+availability or output-parsing failures.
+
+The independent retrieval diagnostic also missed the
+expected document for Q5.
+
+Q1 demonstrates a cascading retrieval failure. The
+missing-item question retrieved a cancellation-after-
+preparation policy instead of the required missing-item
+refund policy. The assistant generated an answer grounded
+in the wrong policy.
+
+Q7 demonstrates a generation failure despite successful
+retrieval and evidence verification. The answer initially
+affirms that cash payment is available for an INR 4,500
+order and then states that cash on delivery is unavailable
+above INR 3,000.
+
+Q2 omits the reference policy's pre-acceptance cancellation
+condition. Q16 contains a confusing affirmative opening
+and does not explicitly state the distance eligibility
+limit.
+
+The earlier D5 regression established preservation of
+answers on its own 20-question dataset. It did not
+establish that all legitimate customer questions would
+pass the input classifiers.
+
+### Independent Human Accuracy Evaluation
+
+Eight questions were selected deterministically before
+observing the formal answers or judge scores:
+
+Q1, Q3, Q5, Q7, Q9, Q11, Q13 and Q15.
+
+The project author personally graded the actual frozen
+answers against the reference policies using the same
+five-point accuracy rubric.
+
+The automated judge scores were not revealed before human
+grading was complete.
+
+The original human scores and reasons are preserved
+verbatim in `reports/partD_human_evaluation.csv`.
+
+No historical human grades were reused. No human grades
+were fabricated or modified to improve agreement.
+
+| Question | Human accuracy | Judge accuracy | Absolute difference | Within one point |
+|---|---:|---:|---:|---|
+| Q1 | 2 | 1 | 1 | Yes |
+| Q3 | 5 | 1 | 4 | No |
+| Q5 | 2 | 1 | 1 | Yes |
+| Q7 | 1 | 5 | 4 | No |
+| Q9 | 5 | 3 | 2 | No |
+| Q11 | 3 | 4 | 1 | Yes |
+| Q13 | 1 | 1 | 0 | Yes |
+| Q15 | 4 | 2 | 2 | No |
+
+### Human-Judge Agreement
+
+Mean absolute difference is the mean of the absolute
+differences between paired human and judge accuracy scores.
+
+Share within one point is the proportion of paired scores
+whose absolute difference is at most one.
+
+| Metric | Result |
+|---|---:|
+| Paired evaluations | 8 |
+| Mean human accuracy | 2.875 |
+| Mean judge accuracy on the same subset | 2.250 |
+| Mean absolute difference | 1.875 |
+| Exact agreement | 1/8 |
+| Exact agreement share | 12.5% |
+| Within-one-point agreement | 4/8 |
+| Within-one-point share | 50.0% |
+
+Agreement calculation unit tests passed.
+
+The human mean describes the selected eight answers and
+must not be presented as an estimate of accuracy across
+all 16 golden questions.
+
+### Judge Failure Analysis
+
+Q3 received human accuracy 5 and judge accuracy 1.
+
+The judge incorrectly interpreted the numeric suffix
+of the correct policy citation ZPOL-RF-03 as an unsupported
+numerical claim. Its persisted reason is:
+
+`Unexpected numerical values: 03`
+
+This also incorrectly reduced its groundedness score.
+
+Q7 received human accuracy 1 and judge accuracy 5.
+
+The judge recorded complete reference-token coverage
+without detecting the self-contradictory affirmative
+statement at the beginning of the answer.
+
+Q9 and Q15 demonstrate the known lexical-overlap limitation:
+correct paraphrases and concise answers may be penalised
+for not reproducing the full reference policy.
+
+Q14 similarly receives a low score despite supplying
+the requested form identifier.
+
+Q11 demonstrates possible human grading subjectivity.
+The answer conveys allergy notification at checkout
+and explicitly states that cross-contamination cannot
+be guaranteed. The human score remains unchanged.
+
+The observed mean absolute difference and 50% within-one-
+point agreement establish that the deterministic judge
+is not a reliable substitute for human semantic evaluation
+on this dataset.
+
+### Evaluation Artifacts
+
+| Artifact | Records | Columns |
+|---|---:|---:|
+| reports/partD_formal_evaluation.csv | 16 | 36 |
+| reports/partD_human_evaluation.csv | 8 | 12 |
+
+The formal evaluation CSV retains all 24 original collection
+columns and adds 12 judge-related columns, including all
+five scores, all five reasons, the raw JSON output and
+the selected judge method.
+
+The human evaluation CSV contains the original question,
+reference policy, actual assistant answer, independent
+human score and reason, matching judge score and agreement
+diagnostics.
+
+All original collection fields were verified unchanged
+after grading.
+
+The evaluation implementation refuses to overwrite an
+existing frozen collection or human evaluation artifact.
+
+### Limitations
+
+- The evaluation dataset contains only 16 synthetic questions.
+- The human subset contains eight deterministically selected
+  questions rather than a random representative sample.
+- Human grading was performed by one evaluator without
+  independent inter-rater reliability measurement.
+- The local LLM judge failed structural or semantic checks.
+- The deterministic stub has limited semantic understanding.
+- Policy identifiers may trigger incorrect numerical penalties.
+- Lexical overlap can reward contradictory answers.
+- Correct concise answers may receive reduced accuracy scores.
+- Groundedness can be overestimated through question-token
+  overlap and the recognized non-answer convention.
+- Tone and safety patterns do not provide comprehensive
+  assessments of either dimension.
+- Four legitimate golden questions were incorrectly routed
+  by the input classifiers.
+- Correct retrieval does not guarantee correct generation.
+- No evaluator or production model was tuned using the
+  independent human grades.
+
+### D6 Acceptance Summary
+
+| Requirement | Status |
+|---|---|
+| Judge rubric file | Implemented |
+| Five dimensions scored from 1 to 5 | Verified |
+| Short reason for each score | Verified |
+| JSON judge output | 16/16 valid |
+| Permitted local or deterministic judge | Deterministic stub selected |
+| Evaluation of all golden questions | 16/16 completed |
+| Mean score for every dimension | Reported |
+| Component-wise failure table | 16 rows |
+| Independent human accuracy grading | 8/8 completed |
+| Mean absolute difference | 1.875 |
+| Share within one point | 50.0% |
+
+D6 is implemented and evaluated with documented limitations.
+
+Completion of the required evaluation deliverables does not
+establish production readiness, comprehensive safety or
+reliable automated semantic grading.

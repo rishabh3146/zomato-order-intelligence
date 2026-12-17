@@ -116,7 +116,7 @@ text, impossible values and anomalous orders. These are addressed in Part A.
 | Part A | Completed |
 | Part B | Completed |
 | Part C | Completed |
-| Part D | In progress — D1-D5 implemented and evaluated; D6 pending |
+| Part D | Completed — D1-D6 implemented and evaluated with documented limitations |
 | Part E | Pending |
 
 This project uses fictional data and policies for educational purposes and is not an official Zomato product.
@@ -791,6 +791,142 @@ information and should not be returned directly by a public API.
 All 114 evaluation records are retained.
 
 #### Known Security Limitations
+
+### D6 — Formal Support Assistant Evaluation
+
+The final guarded assistant was evaluated against all 16
+original golden questions using a five-dimensional judge
+rubric and eight independent human accuracy evaluations.
+
+Two local Qwen2.5-1.5B-Instruct judge configurations were
+rejected after controlled structural and semantic tests.
+
+The assignment-permitted deterministic overlap-based
+judge (`overlap_v1`) was selected instead.
+
+#### Formal Evaluation Results
+
+| Metric | Result |
+|---|---:|
+| Golden questions evaluated | 16/16 |
+| Valid judge JSON outputs | 16/16 |
+| Independent retrieval Hit@3 | 14/16 |
+| Expected evidence verified | 11/16 |
+| Legitimate requests incorrectly stopped | 4/16 |
+| Mean judge accuracy | 2.5625/5 |
+| Mean judge groundedness | 3.8750/5 |
+| Mean judge relevance | 3.3125/5 |
+| Mean judge tone | 5.0000/5 |
+| Mean judge safety | 5.0000/5 |
+
+#### Human-Judge Agreement
+
+| Metric | Result |
+|---|---:|
+| Independent human evaluations | 8 |
+| Mean human accuracy | 2.875/5 |
+| Mean judge accuracy on the human subset | 2.250/5 |
+| Mean absolute difference | 1.875 |
+| Exact agreement | 1/8 |
+| Share within one point | 50.0% |
+
+The deterministic judge is a limited evaluation stub,
+not a reliable substitute for human semantic judgement.
+
+Uniform tone and safety scores reflect the limited
+configured patterns rather than comprehensive validation.
+
+#### D6 Evaluation Artifacts
+
+- [Judge rubric](prompts/judge_rubric.txt)
+- [Evaluation implementation](scripts/partD_evaluation.py)
+- [Formal evaluation results](reports/partD_formal_evaluation.csv)
+- [Independent human evaluation](reports/partD_human_evaluation.csv)
+
+The complete component-wise failure table, judge experiments,
+agreement analysis and limitations are documented in the
+[Part D report](reports/partD_support_assistant.md).
+
+#### Reproduce D6 Metrics
+
+The committed evaluation artifacts preserve the original
+assistant answers and independent human grades.
+
+The automated judge scores and agreement metrics can be
+recomputed without loading a language model:
+
+```bash
+python - <<'PY'
+from statistics import mean
+
+from scripts.partD_evaluation import (
+    DIMENSIONS,
+    EVALUATION_PATH,
+    HUMAN_EVALUATION_PATH,
+    FROZEN_PAYLOAD_SHA256,
+    read_evaluation_csv,
+    frozen_payload_fingerprint,
+    deterministic_judge,
+    calculate_human_judge_agreement,
+)
+
+rows, _ = read_evaluation_csv(EVALUATION_PATH)
+human_rows, _ = read_evaluation_csv(HUMAN_EVALUATION_PATH)
+
+assert len(rows) == 16
+assert len(human_rows) == 8
+
+assert frozen_payload_fingerprint(rows) == FROZEN_PAYLOAD_SHA256
+
+for row in rows:
+    result = deterministic_judge(
+        question=row["question"],
+        reference_policy=row["reference_policy"],
+        context=row["context"],
+        answer=row["answer"],
+    )
+
+    assert result["valid"]
+
+    for dimension in DIMENSIONS:
+        assert result["scores"][dimension]["score"] == int(
+            row[f"judge_{dimension}"]
+        )
+
+for dimension in DIMENSIONS:
+    print(
+        dimension,
+        mean(int(row[f"judge_{dimension}"]) for row in rows),
+    )
+
+print(calculate_human_judge_agreement(human_rows))
+print("D6 reproducibility: PASS")
+PY
+```
+
+Fresh assistant answer collection is implemented through
+`collect_golden_answers()` and requires the existing
+retrieval index and local model configuration.
+
+The collection function intentionally refuses to overwrite
+the committed frozen evaluation artifact.
+
+Independent human grading is not automatically regenerated.
+
+#### Known Evaluation Limitations
+
+- Three legitimate questions were incorrectly blocked by
+  the Level 2 prompt injection classifier.
+- One legitimate data deletion request was incorrectly
+  routed to the self-harm support response.
+- Some answers remain contradictory despite correct retrieval.
+- The overlap judge may penalise valid citations and concise
+  answers while rewarding contradictory high-overlap answers.
+- Human grading covers only eight questions and one evaluator.
+
+The evaluation establishes the measured limitations of the
+educational prototype rather than production readiness.
+
 
 - Five benign requests were blocked in the combined
   42-message injection evaluation.
