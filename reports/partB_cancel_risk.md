@@ -750,7 +750,20 @@ The selected threshold reduced training OOF business cost by 24.62%, equivalent 
 
 ### Threshold Cost Curve
 
-![Training OOF threshold cost curve](partB_cancel_threshold_cost.svg)
+| Threshold | Precision | Recall | Cost per 1000 orders (INR) |
+|---|---:|---:|---:|
+| 0.05 | 0.1295 | 0.7668 | 6888.5870 |
+| 0.10 | 0.1984 | 0.5575 | 5684.5736 |
+| 0.15 | 0.2497 | 0.3978 | 5900.9197 |
+| 0.20 | 0.3061 | 0.2987 | 6170.5686 |
+| 0.25 | 0.3756 | 0.2316 | 6410.4306 |
+| 0.30 | 0.4341 | 0.1789 | 6675.3763 |
+| 0.40 | 0.4919 | 0.0974 | 7184.8871 |
+| 0.41 | 0.5000 | 0.0927 | 7214.6739 |
+| 0.50 | 0.4603 | 0.0463 | 7540.7609 |
+| 0.60 | 0.5000 | 0.0192 | 7719.4816 |
+| 0.75 | 0.5714 | 0.0064 | 7805.7065 |
+| 0.95 | 0.0000 | 0.0000 | 7851.1706 |
 
 The complete numerical threshold sweep is available in `partB_cancel_threshold_sweep.csv`.
 
@@ -810,7 +823,7 @@ The reduction in precision is consistent with accepting more false alarms to red
 - `models/cancel_threshold.json`: selected threshold, decision rule, business costs, cross-validation configuration and training data fingerprint.
 - `reports/partB_cancel_threshold_sweep.csv`: complete 91-candidate OOF threshold sweep.
 - `reports/partB_cancel_threshold_test.csv`: fixed-threshold test comparison.
-- `reports/partB_cancel_threshold_cost.svg`: training OOF business cost curve.
+- `scripts/plot_cancel_threshold.py`: optional local visualisation generator. The numerical threshold sweep is retained as the submitted text-based evidence.
 
 ### Limitations
 

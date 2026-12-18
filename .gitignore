@@ -245,3 +245,6 @@ __marimo__/
 # Local model download caches
 .cache/
 huggingface_cache/
+
+# Optional generated threshold visualisation
+/reports/partB_cancel_threshold_cost.svg

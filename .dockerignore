@@ -1,0 +1,38 @@
+# Git metadata
+.git/
+
+# Python bytecode and caches
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+**/.cache/
+
+# Local virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Local runtime artefacts
+logs/
+chroma_store/
+
+# Editor and operating-system files
+.vscode/
+.idea/
+**/.DS_Store
+
+# Local credentials and environment configuration
+.env
+.env.*
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+
+# Optional generated threshold visualisation
+reports/partB_cancel_threshold_cost.svg

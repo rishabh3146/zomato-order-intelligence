@@ -108,3 +108,5 @@ websocket-client==1.9.2
 websockets==17.4
 xgboost==3.2.0
 yarl==1.25.1
+fastapi==0.168.3
+starlette==1.10.0

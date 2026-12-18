@@ -117,7 +117,7 @@ text, impossible values and anomalous orders. These are addressed in Part A.
 | Part B | Completed |
 | Part C | Completed |
 | Part D | Completed — D1-D6 implemented and evaluated with documented limitations |
-| Part E | Pending |
+| Part E | Completed — implementation, evaluation and local acceptance audit verified |
 
 This project uses fictional data and policies for educational purposes and is not an official Zomato product.
 
@@ -939,7 +939,7 @@ educational prototype rather than production readiness.
 - Synthetic security benchmarks do not establish production safety.
 
 D5 is implemented and evaluated with these limitations.
-Independent human evaluation remains outstanding under D6.
+Independent human evaluation was subsequently completed under D6.
 
 ### Implementation Modules
 
@@ -976,3 +976,542 @@ Independent human evaluation remains outstanding under D6.
 - Security classifiers can incorrectly block legitimate customers.
 - Output sanitisation does not cover every PII or URL representation.
 - Independent human evaluation under D6 remains pending.
+
+## Part E — Serving, MLOps, Monitoring and Responsible AI
+
+Part E integrates the frozen predictive pipelines and guarded support
+assistant into a FastAPI application, with deployment configuration,
+quality gates, monitoring, drift detection and responsible AI evaluation.
+
+No existing predictive models were retrained during Part E.
+
+### E1 — API Serving
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | / | Welcome message |
+| GET | /health | Service health |
+| GET | /info | Model versions, feature lists and threshold metadata |
+| POST | /predict/eta | Delivery-time prediction |
+| POST | /predict/cancel-risk | Cancellation probability and decision |
+| POST | /support/ask | Guarded customer support response |
+
+The fitted predictive pipelines are loaded once at application startup.
+
+Pydantic request validation rejects invalid inputs and unexpected fields.
+
+The original feature-engineering functions and training-derived restaurant
+frequency mappings are retained.
+
+The API acceptance evaluation verified all six endpoints and five complete
+held-out observations.
+
+| Numerical parity check | Maximum absolute difference |
+|---|---:|
+| ETA prediction | 1.4210854715202004e-14 |
+| Cancellation probability | 2.0816681711721685e-17 |
+
+Both differences satisfy the required absolute tolerance of 1e-9.
+
+Invalid prediction and support requests, prompt-injection refusal,
+unavailable-resource fallback and resource reuse were verified.
+
+### E2 — Packaging and Deployment
+
+The final environment contains 112 pinned Python dependencies.
+
+Additional serving dependencies include:
+
+| Dependency | Version |
+|---|---|
+| FastAPI | 0.168.3 |
+| Starlette | 1.10.0 |
+| Uvicorn | 0.56.0 |
+| Pydantic | 2.14.4 |
+| HTTPX | 0.29.0 |
+
+The repository includes a Dockerfile and .dockerignore.
+
+Docker was unavailable on the development machine. Static configuration
+verification and the assignment-permitted local Uvicorn deployment
+alternative passed.
+
+All six mandatory endpoints were verified through actual local HTTP
+requests using CPU inference.
+
+The Docker image itself was not built or run. Linux dependency resolution
+and container runtime compatibility remain unverified.
+
+### E3 — Pipeline Quality Gates
+
+| Gate | Result |
+|---|---|
+| Data quality | PASS |
+| Model quality | PASS |
+| Output quality | PASS |
+
+Key results:
+
+- Both pipelines contain 31 transformed features.
+- Training cancellation minority share is 6.542642%.
+- No missing, infinite or constant transformed training features.
+- ETA RMSE improvement over baseline is 66.679381%.
+- Cancellation trapezoidal PR-AUC is 0.331324125, approximately
+  5.047945 times the positive-class prevalence.
+- All ETA predictions are positive and all cancellation flags are binary.
+
+Deliberately failing data, model and output conditions were detected.
+
+### E4 — Logging and Monitoring
+
+Prediction requests generate privacy-aware JSONL log entries.
+
+The monitoring implementation maintains prediction and error counters,
+a rolling cancellation flagged-share gauge and latency percentiles.
+
+The 200-request sequential benchmark returned:
+
+| Metric | Result |
+|---|---:|
+| Successful predictions | 200/200 |
+| Prediction errors | 0 |
+| Mean latency | 4.321402 ms |
+| P50 latency | 4.098666 ms |
+| P95 latency | 4.749816 ms |
+| P99 latency | 6.046691 ms |
+| Cancellation flagged share | 24% |
+
+These are in-process TestClient measurements, not production network
+or concurrent load-test results.
+
+Twenty actual sample JSONL records are retained in the verification log.
+
+### E5 — Drift Detection
+
+The drift evaluation compares training and current numerical distributions
+using KS statistics and PSI. Weather is evaluated using categorical PSI.
+
+| Feature | Natural PSI | Simulated PSI |
+|---|---:|---:|
+| Distance | 0.0030851764 | 4.8938913 |
+| Weather | 0.00068169786 | 0.2325588 |
+
+No natural feature exceeded the significant-drift threshold of 0.20.
+
+The simulated distance increase of 4 km and heavy-rain prevalence increase
+to 25% were both detected.
+
+The original datasets were not modified.
+
+Quantile-based PSI may fail to detect drift in binary features when
+duplicate quantile boundaries produce a single effective bin.
+
+### E6 — Responsible AI
+
+The frozen cancellation model was evaluated across five cities.
+
+| Fairness metric | Result |
+|---|---:|
+| Demographic parity difference | 0.070159 |
+| Equal opportunity difference | 0.169655 |
+| Disparate impact ratio | 0.679710 |
+
+The disparate impact ratio falls below the assignment's 0.80 warning
+heuristic. This concern is reported without post-test model adjustment.
+
+The proposed human oversight policy uses the following risk bands:
+
+| Band | Probability rule | Proposed intervention |
+|---|---|---|
+| Low | p <= 0.10 | No action |
+| Medium | 0.10 < p <= 0.41 | Confirmation message |
+| High | p > 0.41 | Human support call |
+
+Estimated intervention workload per 1,000 held-out orders:
+
+- No intervention: 820.23.
+- Confirmation messages: 163.88.
+- Human support calls: 15.89.
+
+The existing deployed cancellation threshold remains 0.10.
+
+Automated customer contact has not been implemented. Contact costs and
+effectiveness have not been measured.
+
+Privacy classification covers all eight original generated datasets.
+
+Both predictive model cards, six architectural decision records and
+sixteen risk-register entries are provided.
+
+### Part E Implementation and Evidence
+
+| Component | Location |
+|---|---|
+| API application | `app/main.py` |
+| Predictive resource loading | `app/resources.py` |
+| Request and response validation | `app/schemas.py` |
+| Quality gates | `mlops/pipeline_gates.py` |
+| Prediction monitoring | `mlops/monitoring.py` |
+| Drift detection | `mlops/drift.py` |
+| Responsible AI evaluation | `scripts/partE_responsible_ai.py` |
+| API acceptance tests | `tests/api_checks.py` |
+| Monitoring benchmark | `tests/monitoring_benchmark.py` |
+| Container configuration | `Dockerfile`, `.dockerignore` |
+
+Documentation:
+
+- [Part E report](reports/partE_serving_and_responsible_ai.md)
+- [Verification log](docs/verification_log.md)
+- [ETA model card](docs/model_card_eta.md)
+- [Cancellation-risk model card](docs/model_card_cancel_risk.md)
+- [Architectural decisions and risk register](docs/decisions.md)
+- [Consolidated experiment log](experiments/experiment_log.csv)
+
+## Consolidated Reproducibility Guide
+
+All commands below should be executed from the repository root unless
+otherwise indicated.
+
+The committed datasets, model artefacts, experiment records and evaluation
+reports preserve the final capstone results.
+
+For ordinary verification, use the frozen artefacts rather than regenerating
+training or evaluation outputs.
+
+### 1. Clone and Configure the Environment
+
+```bash
+git clone --branch main https://github.com/rishabh3146/zomato-order-intelligence.git
+cd zomato-order-intelligence
+conda create -n zomato python=3.11 -y
+conda activate zomato
+python -m pip install -r requirements.txt
+python -m pip check
+```
+
+Expected dependency integrity output:
+
+```text
+No broken requirements found.
+```
+
+The verified development environment uses Python 3.11.18 on macOS ARM64.
+
+See the existing Apple Silicon native dependency section if XGBoost
+requires additional OpenMP support.
+
+### 2. Model and Retrieval Resources
+
+The project uses publicly available local models and embedding resources:
+
+- `Qwen/Qwen2.5-0.5B-Instruct`
+- `Qwen/Qwen2.5-1.5B-Instruct`
+- `sentence-transformers/all-MiniLM-L6-v2`
+
+Model and embedding revisions are documented in Part D.
+
+No paid language model API is required for the implemented workflow.
+
+Initial model acquisition may require internet access and local storage.
+Subsequent inference can reuse existing model caches.
+
+The Chroma retrieval store is a generated local resource and is intentionally
+excluded from version control.
+
+Initialise it from the committed help-centre dataset:
+
+```bash
+PYTHONPATH=. python -m scripts.partD_build_index
+```
+
+Expected result: the policy retrieval index is created or populated.
+
+CPU inference:
+
+```bash
+export ZOMATO_LLM_DEVICE=cpu
+```
+
+Automatic device selection:
+
+```bash
+export ZOMATO_LLM_DEVICE=auto
+```
+
+Automatic selection uses Apple MPS when available and CPU otherwise.
+
+### 3. Verify the Delivered API and Models
+
+```bash
+PYTHONPATH=. python tests/api_checks.py
+```
+
+Expected result:
+
+```text
+API acceptance checks: PASS
+```
+
+Exit status: 0.
+
+This verifies mandatory API endpoints, model integrity, frozen feature
+transformations, input validation, numerical prediction parity and
+guardrail integration.
+
+### 4. Verify the MLOps Quality Gates
+
+```bash
+PYTHONPATH=. python mlops/pipeline_gates.py
+```
+
+Expected result: all three quality gates pass; exit status 0.
+
+Deliberately failing examples:
+
+```bash
+PYTHONPATH=. python mlops/pipeline_gates.py --simulate-constant-feature
+PYTHONPATH=. python mlops/pipeline_gates.py --min-minority-share 0.10
+```
+
+Expected result: data-quality gate failure and exit status 1 for each
+deliberately failing configuration.
+
+### 5. Reproduce Monitoring
+
+```bash
+PYTHONPATH=. python tests/monitoring_benchmark.py
+```
+
+Expected result:
+
+```text
+200-request monitoring benchmark: PASS
+```
+
+The benchmark appends prediction events to the ignored local log file
+and prints latency statistics and 20 sample JSONL records.
+
+Runtime measurements vary between executions and hardware environments.
+
+### 6. Reproduce Drift Detection
+
+```bash
+PYTHONPATH=. python mlops/drift.py
+```
+
+Expected result: no significant natural drift and significant simulated
+drift in distance_km and weather.
+
+### 7. Reproduce Responsible AI Evaluation
+
+```bash
+PYTHONPATH=. python scripts/partE_responsible_ai.py
+```
+
+Expected result:
+
+```text
+Fairness analysis completed.
+Human oversight analysis completed.
+```
+
+The original saved cancellation predictions and training OOF threshold
+sweep are reused without retraining.
+
+### 8. Run the API
+
+```bash
+ZOMATO_LLM_DEVICE=cpu PYTHONPATH=. python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Interactive API documentation:
+
+    http://127.0.0.1:8000/docs
+
+From another terminal, verify health:
+
+```bash
+curl -fsS http://127.0.0.1:8000/health
+```
+
+Expected response:
+
+```json
+{"status":"ok"}
+```
+
+Metadata endpoint:
+
+```bash
+curl -fsS http://127.0.0.1:8000/info
+```
+
+### 9. Optional Docker Deployment
+
+When Docker is available:
+
+```bash
+docker build -t zomato-order-intelligence .
+docker run --rm -p 8000:8000 zomato-order-intelligence
+```
+
+These commands were not executed during the capstone because Docker
+was unavailable on the development machine.
+
+A fresh container may require support model downloads and retrieval
+index initialisation.
+
+## Historical Experiment Reproduction — Parts A–D
+
+The following commands document the major historical experiment stages
+in dependency order.
+
+Execute regeneration experiments in a separate disposable working copy.
+Several scripts write to existing reports, model artefacts or experiment
+logs. Do not execute them indiscriminately against the frozen submission.
+
+Dedicated historical experiment logging scripts should not be rerun on
+an already populated experiment log without checking for duplicate
+experiment identifiers.
+
+The complete reproduction of every exploratory configuration is not
+available as a single automated command.
+
+### Part A — Data Foundation
+
+```bash
+PYTHONPATH=. python data/generate_data.py
+PYTHONPATH=. python -m scripts.partA_clean_and_audit
+```
+
+Expected result: reproducible synthetic datasets, 11,960 cleaned order
+records and a 9,568/2,392 training/test split.
+
+### Part B — Stage 1: ETA Regression
+
+```bash
+PYTHONPATH=. python -m scripts.partB_eta
+PYTHONPATH=. python -m scripts.partB_eta_tuning
+PYTHONPATH=. python -m scripts.partB_eta_selection
+PYTHONPATH=. python -m scripts.partB_eta_final
+PYTHONPATH=. python -m scripts.partB_eta_residuals
+PYTHONPATH=. python -m scripts.partB_eta_artifact
+```
+
+Expected final result: selected Lasso model, approximately 4.914666
+minutes test RMSE and independently verified model artefact.
+
+### Part B — Stage 2: Cancellation Risk
+
+```bash
+PYTHONPATH=. python -m scripts.partB_cancel
+PYTHONPATH=. python -m scripts.partB_cancel_tree
+PYTHONPATH=. python -m scripts.partB_cancel_cv
+PYTHONPATH=. python -m scripts.partB_cancel_threshold
+PYTHONPATH=. python -m scripts.partB_cancel_final
+PYTHONPATH=. python -m scripts.partB_cancel_shap
+```
+
+Expected final result: cost-sensitive default logistic regression,
+selected threshold 0.10 and test average precision approximately
+0.333625.
+
+Historical tracking utilities are retained in scripts/log_cancel_cv.py,
+scripts/log_cancel_threshold.py and scripts/log_cancel_final.py.
+
+The full 91-candidate threshold sweep is available as a committed CSV.
+The optional plotting script is not required for the text-only submission.
+
+### Part B — Stage 3: Neural Challenger
+
+```bash
+PYTHONPATH=. python scripts/partB_neural_challenger.py
+```
+
+Expected result: neural cancellation classifier training, validation
+and comparison with the classical classifier.
+
+### Part C — Customer Intelligence
+
+```bash
+PYTHONPATH=. python -m scripts.partC_segmentation
+PYTHONPATH=. python -m scripts.partC_anomaly
+PYTHONPATH=. python -m scripts.partC_recommender
+```
+
+Expected outputs: customer segmentation and PCA results, anomaly
+detection evaluation and restaurant recommendation evaluation.
+
+### Part D — Support Assistant
+
+```bash
+PYTHONPATH=. python -m scripts.partD_triage
+PYTHONPATH=. python -m scripts.partD_build_index
+PYTHONPATH=. python -m scripts.partD_retrieval
+PYTHONPATH=. python -m scripts.partD_threshold
+PYTHONPATH=. python -m scripts.partD_grounding_experiment --model baseline
+PYTHONPATH=. python -m scripts.partD_grounding_experiment --model challenger
+PYTHONPATH=. python -m scripts.partD_generation_experiment --configuration A
+PYTHONPATH=. python -m scripts.partD_generation_experiment --configuration B
+PYTHONPATH=. python -m scripts.partD_generation_experiment --configuration C
+PYTHONPATH=. python -m scripts.partD_guardrails
+```
+
+Expected outputs: triage, retrieval, threshold, grounding, generation and
+guardrail evaluation results.
+
+The earlier Part D README sections describe additional historical
+profiling and optimisation commands and their limitations.
+
+For D6, use the existing "Reproduce D6 Metrics" command in this README
+to recompute judge scores and human-judge agreement from the frozen
+evaluation records.
+
+Expected D6 reproducibility result:
+
+```text
+D6 reproducibility: PASS
+```
+
+Do not overwrite the committed formal evaluation answers or independent
+human grades. Human judgement cannot be automatically regenerated.
+
+## Experiment Tracking and Version Control
+
+The consolidated experiment log contains 109 records and 35 columns.
+
+The original 97 historical records are preserved, with 12 additional
+Part E evaluation and operational verification records.
+
+Development took place on the main branch using meaningful version-control
+checkpoints across the assignment development period.
+
+Before the final Part E commit, the Git history contained 18 commits,
+including 17 qualifying commits spanning 11 distinct development days.
+
+The repository exceeds the assignment's minimum qualifying commit and
+development-day requirements.
+
+Prediction logs, generated Chroma storage, Python caches and local
+virtual environments are excluded from Git.
+
+## Project-Wide Limitations
+
+The platform is an academic prototype developed using fictional data
+and policies.
+
+Important outstanding limitations include:
+
+- No independent production validation of predictive models.
+- Increased ETA error for longer deliveries and missing distance.
+- Cancellation probability calibration not established.
+- Geographic cancellation-decision disparities.
+- Retrieval misses, contradictory support answers and false-positive
+  guardrail decisions.
+- Limited deterministic judge and human-judge agreement.
+- No comprehensive production security or privacy certification.
+- Docker image build and Linux container execution remain unverified.
+- No concurrent production-scale performance validation.
+
+The documented evaluations, model cards and risk register describe
+these limitations explicitly.
